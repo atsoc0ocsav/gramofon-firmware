@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gramofon</title>
+<style>
+:root{--b:#ddd;--mut:#666;--ok:#1a7f37;--bad:#b42318;--warn:#9a6700}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:760px;margin:1em auto;padding:0 1em;color:#222;line-height:1.35}
+h1{font-size:1.4em;margin:.2em 0 .6em} h2{font-size:1.1em;margin:0 0 .6em}
+section{border:1px solid var(--b);border-radius:8px;padding:1em;margin:0 0 1em}
+table{border-collapse:collapse;width:100%} td{padding:.3em .4em;border-bottom:1px solid #eee;vertical-align:top}
+td:first-child{color:var(--mut);width:34%}
+label{display:block;margin:.5em 0 .15em;color:var(--mut);font-size:.9em}
+input,select{padding:.45em;font-size:1em;width:100%;max-width:22em;border:1px solid #bbb;border-radius:4px}
+.row{display:flex;gap:1em;flex-wrap:wrap}.row>div{flex:1;min-width:12em}
+button{padding:.5em 1em;margin:.6em .3em 0 0;font-size:1em;border:1px solid #888;border-radius:4px;background:#f6f6f6;cursor:pointer}
+button.primary{background:#0b57d0;color:#fff;border-color:#0b57d0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut);font-size:.9em}
+#msg{position:sticky;top:0;z-index:2;padding:.6em .8em;border-radius:6px;margin:0 0 1em;display:none}
+#msg.show{display:block}#msg.info{background:#e8f0fe}#msg.err{background:#fde8e8}
+#pending{display:none;background:#fff4ce;border:1px solid #e3b341;padding:.8em;border-radius:6px;margin-bottom:1em}
+.static{display:none}
+</style></head><body>
+<h1>Gramofon</h1>
+<div id="msg"></div>
+<div id="pending"><b>Network change applied.</b> If the Gramofon is still reachable, keep the new settings; otherwise they are undone automatically in <b id="left">?</b> s.
+<br><button class="primary" onclick="post({api:'confirm'})">Keep these settings</button><button onclick="post({api:'rollback'})">Undo now</button></div>
+
+<section><h2>Status</h2>
+<table id="st"></table>
+<p class="mut">Refreshes every 5 s. Times come from the Gramofon's clock, which is set from the network once it is online.</p>
+</section>
+
+<section><h2>Home Wi-Fi (client)</h2>
+<label><input type="checkbox" id="wifi_enabled" style="width:auto"> Connect to a Wi-Fi network</label>
+<div class="row"><div>
+<label for="wifi_ssid">Network name (SSID)</label><input id="wifi_ssid" maxlength="32" list="ssids">
+<datalist id="ssids"></datalist>
+</div><div>
+<label for="wifi_encryption">Security</label>
+<select id="wifi_encryption"><option value="psk2">WPA2-Personal</option><option value="psk-mixed">WPA/WPA2-Personal</option><option value="psk">WPA-Personal</option><option value="none">Open</option></select>
+</div></div>
+<label for="wifi_key">Password <span class="mut" id="keyhint"></span></label><input id="wifi_key" type="password" maxlength="63" autocomplete="new-password">
+<button onclick="doScan()">Scan for networks</button> <span class="mut" id="scanmsg"></span>
+<table id="scan"></table>
+<h2 style="margin-top:1em">Wi-Fi client addressing</h2>
+<div id="wwan_block"></div>
+</section>
+
+<section><h2>Wired uplink (WAN port)</h2>
+<div id="wan_block"></div>
+</section>
+
+<p><button class="primary" onclick="applyNetwork()">Apply network settings</button>
+<span class="mut">Changes are undone automatically after 120 s unless you confirm them, so a mistake cannot lock you out.</span></p>
+
+<section><h2>Local access point and LAN port (rescue network)</h2>
+<p class="mut">Always on, so you can reach this page even when the home Wi-Fi is wrong. Address <b id="lanaddr"></b>.</p>
+<div class="row"><div><label for="ap_ssid">Access point name</label><input id="ap_ssid" maxlength="32"></div>
+<div><label for="ap_key">New access point password <span class="mut">(empty = keep)</span></label><input id="ap_key" type="password" maxlength="63" autocomplete="new-password"></div></div>
+<div class="row"><div><label for="lan_ip">IP address</label><input id="lan_ip"></div><div><label for="lan_mask">Netmask</label><input id="lan_mask"></div></div>
+<button onclick="applyLocal()">Apply local network settings</button>
+</section>
+
+<section><h2>AirPlay</h2>
+<label for="ap_name">Speaker name</label><input id="ap_name" maxlength="32">
+<button onclick="post({api:'airplay_name',name:val('ap_name')})">Rename</button>
+<button onclick="post({api:'airplay_restart'})">Restart AirPlay</button>
+<button onclick="post({api:'airplay_stop'})">Stop AirPlay</button>
+<button onclick="post({api:'tone'})">Test tone</button>
+<p class="mut">The test tone briefly stops AirPlay (it holds the sound card), so it interrupts anything playing.</p>
+</section>
+
+<section><h2>LED and button</h2>
+<div class="row"><div><label for="leds">LED</label><select id="leds"><option value="status">Show status</option><option value="off">Always off</option></select></div>
+<div><label for="led_idle">When idle and online</label><select id="led_idle"><option value="off">Off</option><option value="blue">Blue</option><option value="green">Green</option></select></div></div>
+<button onclick="post({api:'leds',leds:val('leds'),led_idle:val('led_idle')})">Save LED settings</button>
+<table style="margin-top:.8em">
+<tr><td colspan="2" class="mut">The LED is three on/off lines (red, green, blue), so it cannot be dimmed; colours are mixes of the three.</td></tr>
+<tr><td>Green</td><td>AirPlay is playing</td></tr>
+<tr><td>Off (or your idle colour)</td><td>Online, nothing playing</td></tr>
+<tr><td>Red</td><td>No network uplink (Wi-Fi not connected and no wired address)</td></tr>
+<tr><td>Yellow</td><td>A network change is waiting for confirmation</td></tr>
+<tr><td>Button, short press</td><td>Stop what is playing (AirPlay restarts and drops the stream); purple flash</td></tr>
+<tr><td>Button, hold 3 to 8 s</td><td>Reconnect the network (Wi-Fi and wired restart); blue flash</td></tr>
+<tr><td>Button, hold 10 to 20 s</td><td>Reboot; red flash</td></tr>
+</table>
+</section>
+
+<section><h2>Clock</h2>
+<div class="row"><div><label for="ntp_servers">NTP servers <span class="mut">(space separated; empty = gateway, then pool.ntp.org)</span></label><input id="ntp_servers" placeholder="192.168.1.1 pool.ntp.org"></div>
+<div><label for="timezone">Time zone</label><select id="timezone"></select></div></div>
+<p class="mut">Last synchronisation: <span id="ntp_last">never</span>. The gateway and pool.ntp.org are always tried after your servers; the clock is re-synchronised every 6 hours.</p>
+<button onclick="post({api:'ntp',ntp_servers:val('ntp_servers'),timezone:val('timezone')})">Save time settings</button>
+<button onclick="msg('Contacting NTP servers...');post({api:'ntp_sync'})">Synchronise now</button>
+</section>
+
+<section><h2>System</h2>
+<button onclick="post({api:'wifi_reconnect'})">Restart Wi-Fi</button>
+<button onclick="if(confirm('Reboot the Gramofon?'))post({api:'reboot'})">Reboot</button>
+</section>
+
+<script>
+var CSRF='__CSRF_TOKEN__', S=null, formFilled=false;
+function $(id){return document.getElementById(id)}
+function val(id){return $(id).value}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function msg(t,err){var m=$('msg');m.textContent=t;m.className='show '+(err?'err':'info');clearTimeout(msg.t);msg.t=setTimeout(function(){m.className=''},err?12000:6000)}
+function post(o){
+  o.csrf=CSRF; var b=Object.keys(o).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(o[k])}).join('&');
+  return fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b})
+   .then(function(r){return r.json()}).then(function(j){
+     if(j.ok) msg(j.message||('Applied. Waiting for confirmation ('+(j.timeout||'')+' s)'));
+     else msg((j.errors?j.errors.join('; '):j.error)||'failed',true);
+     setTimeout(refresh,1200); return j})
+   .catch(function(e){msg('Request failed ('+e+'). If you just changed the network, reconnect and reload.',true)});
+}
+function ipBlock(p,title){
+  return '<div class="row"><div><label for="'+p+'_proto">'+title+'</label><select id="'+p+'_proto" onchange="toggle(\''+p+'\')">'+
+  '<option value="dhcp">DHCP (automatic)</option><option value="static">Static</option><option value="off">Off</option></select></div></div>'+
+  '<div class="static" id="'+p+'_static"><div class="row"><div><label>IP address</label><input id="'+p+'_ip"></div><div><label>Netmask</label><input id="'+p+'_mask" placeholder="255.255.255.0"></div></div>'+
+  '<div class="row"><div><label>Gateway</label><input id="'+p+'_gw"></div><div><label>DNS servers (space separated)</label><input id="'+p+'_dns"></div></div></div>';
+}
+function toggle(p){$(p+'_static').style.display=val(p+'_proto')==='static'?'block':'none'}
+$('wan_block').innerHTML=ipBlock('wan','Mode');
+$('wwan_block').innerHTML=ipBlock('wwan','Mode');
+function fillIp(p,c){$(p+'_proto').value=c.proto||'dhcp';$(p+'_ip').value=c.ip||'';$(p+'_mask').value=c.mask||'';$(p+'_gw').value=c.gw||'';$(p+'_dns').value=c.dns||'';toggle(p)}
+function fmtUp(s){if(s==null)return'';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+'d ':'')+h+'h '+m+'m'}
+function ifRow(name,i,extra){
+  if(!i||!i.up)return '<tr><td>'+name+'</td><td class="mut">down'+(extra||'')+'</td></tr>';
+  return '<tr><td>'+name+'</td><td class="ok">'+esc(i.address||'no address')+(i.mask!=null?'/'+i.mask:'')+'</td></tr>'+
+   '<tr><td></td><td class="mut">'+esc(i.proto)+(i.gateway?', gateway '+esc(i.gateway):'')+(i.dns&&i.dns.length?', DNS '+esc(i.dns.join(' ')):'')+', up '+fmtUp(i.uptime)+'</td></tr>';
+}
+function render(s){
+  S=s; var w=s.wifi_client, l=w.live, ap=s.ap.live||{}, a=s.airplay, sy=s.system, r='';
+  r+='<tr><td>AirPlay</td><td class="'+(a.running?'ok':'bad')+'">'+(a.running?(a.playing?'playing':'ready'):'stopped')+' as “'+esc(a.name)+'”</td></tr>';
+  var wl=!w.enabled?'<span class="mut">not configured</span>':(l&&l.associated?'<span class="ok">connected to '+esc(l.ssid)+'</span> <span class="mut">'+esc(l.bssid)+', channel '+l.channel+', '+l.signal+' dBm, '+(l.bitrate?Math.round(l.bitrate/1000)+' Mbit/s':'')+'</span>':'<span class="bad">not connected</span> <span class="mut">(trying '+esc(w.ssid)+')</span>');
+  r+='<tr><td>Home Wi-Fi</td><td>'+wl+'</td></tr>';
+  r+=ifRow('Wi-Fi address',s.wwan);
+  r+=ifRow('Wired address',s.wan,s.wired_link?'':' (no cable)');
+  r+='<tr><td>Local access point</td><td>'+esc(s.ap.ssid)+' <span class="mut">channel '+(ap.channel||'?')+', '+(ap.clients||0)+' client(s); LAN port '+(s.lan_port_link?'connected':'empty')+'</span></td></tr>';
+  r+='<tr><td>Uptime / load</td><td>'+fmtUp(sy.uptime)+' <span class="mut">load '+esc(sy.load)+'</span></td></tr>';
+  r+='<tr><td>Memory / flash</td><td>'+Math.round(sy.mem_avail_kb/1024)+' MB free of '+Math.round(sy.mem_total_kb/1024)+' MB <span class="mut">flash '+esc(sy.flash_free)+' free</span></td></tr>';
+  r+='<tr><td>Clock</td><td>'+esc(sy.time)+' <span class="'+(sy.time_synced?'mut':'warn')+'">'+(sy.time_synced?'synchronised':'not synchronised')+'</span></td></tr>';
+  $('st').innerHTML=r;
+  $('lanaddr').textContent=s.config.lan.ip||''; $('ntp_last').textContent=s.ntp.last||'never';
+  var p=$('pending'); if(s.apply_pending!=null){p.style.display='block';$('left').textContent=s.apply_pending}else p.style.display='none';
+  if(!formFilled){
+    formFilled=true;
+    $('wifi_enabled').checked=w.enabled; $('wifi_ssid').value=w.ssid&&w.ssid!=='default'?w.ssid:''; $('wifi_encryption').value=w.encryption||'psk2';
+    $('keyhint').textContent=w.has_key?'(saved; leave empty to keep)':'';
+    fillIp('wan',s.config.wan); var ww=s.config.wwan; if(ww.proto==='off')ww.proto='dhcp'; fillIp('wwan',ww);
+    $('ap_ssid').value=s.ap.ssid||''; $('lan_ip').value=s.config.lan.ip||''; $('lan_mask').value=s.config.lan.mask||'';
+    $('ap_name').value=a.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
+    $('timezone').innerHTML=s.ntp.zones.map(function(z){return '<option>'+esc(z)+'</option>'}).join(''); $('timezone').value=s.ntp.timezone;
+    $('ntp_servers').value=s.ntp.servers||'';
+  }
+}
+function refresh(){fetch(location.pathname+'?api=status',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json()}).then(render).catch(function(){})}
+var SCAN=[];
+function doScan(){
+  $('scanmsg').textContent='scanning...';
+  fetch(location.pathname+'?api=scan',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json()}).then(function(list){
+    SCAN=list; $('scanmsg').textContent=list.length+' network(s)';
+    $('ssids').innerHTML=list.map(function(n){return '<option value="'+esc(n.ssid)+'">'}).join('');
+    $('scan').innerHTML=list.map(function(n,i){return '<tr><td><a href="#" onclick="pick('+i+');return false">'+esc(n.ssid)+'</a></td><td class="mut">ch '+n.channel+', '+n.signal+' dBm, '+esc(n.encryption)+'</td></tr>'}).join('');
+  }).catch(function(e){$('scanmsg').textContent='scan failed'});
+}
+function pick(i){var n=SCAN[i];$('wifi_ssid').value=n.ssid;$('wifi_enabled').checked=true;$('wifi_encryption').value=n.wpa===0?'none':(/WPA2/.test(n.encryption)&&!/WPA \//.test(n.encryption)?'psk2':'psk-mixed');$('wifi_key').focus()}
+function channelFor(ssid){var c='';SCAN.forEach(function(n){if(n.ssid===ssid)c=n.channel});return c}
+function applyNetwork(){
+  var o={api:'network',wifi_enabled:$('wifi_enabled').checked?'1':'0',wifi_ssid:val('wifi_ssid'),wifi_encryption:val('wifi_encryption'),wifi_key:val('wifi_key'),wifi_channel:channelFor(val('wifi_ssid'))};
+  ['wan','wwan'].forEach(function(p){['proto','ip','mask','gw','dns'].forEach(function(k){o[p+'_'+k]=val(p+'_'+k)})});
+  if(o.wifi_enabled==='1'&&!o.wifi_channel&&!confirm('This network was not found in a scan, so the access point channel cannot be matched to it. Apply anyway?'))return;
+  post(o).then(function(j){if(j&&j.ok){$('wifi_key').value='';formFilled=false}});
+}
+function applyLocal(){post({api:'local',ap_ssid:val('ap_ssid'),ap_key:val('ap_key'),lan_ip:val('lan_ip'),lan_mask:val('lan_mask')}).then(function(j){if(j&&j.ok)$('ap_key').value=''})}
+refresh(); setInterval(refresh,5000);
+</script>
+</body></html>

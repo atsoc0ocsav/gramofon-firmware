@@ -1,0 +1,40 @@
+#!/bin/sh
+# Apply staged network/wireless/firewall changes, then wait for the user to confirm from
+# the page. Without a confirmation within $1 seconds (default 120) the snapshot taken
+# before the change is restored, so a bad setting cannot lock the user out.
+TIMEOUT=${1:-120}
+BK=/tmp/gramofon-rollback
+PENDING=/tmp/gramofon-apply-pending
+OK=/tmp/gramofon-apply-confirmed
+RB=/tmp/gramofon-apply-rollback
+
+reload_all() {
+	/etc/init.d/network reload >/dev/null 2>&1
+	sleep 2
+	wifi >/dev/null 2>&1
+	/etc/init.d/firewall reload >/dev/null 2>&1
+	/opt/gramofon/bin/mdns-sync >/dev/null 2>&1
+}
+
+rm -f "$OK" "$RB"
+left=$TIMEOUT
+echo "$left" > "$PENDING"
+logger -t gramofon "applying network change (rollback in ${TIMEOUT}s unless confirmed)"
+reload_all
+while [ "$left" -gt 0 ]; do
+	[ -f "$OK" ] && break
+	[ -f "$RB" ] && left=0 && break
+	sleep 1
+	left=$((left - 1))
+	echo "$left" > "$PENDING"
+done
+if [ -f "$OK" ]; then
+	logger -t gramofon "network change confirmed"
+else
+	logger -t gramofon "network change not confirmed; rolling back"
+	for f in network wireless firewall mDNSResponder; do
+		[ -f "$BK/$f" ] && cp "$BK/$f" "/etc/config/$f"
+	done
+	reload_all
+fi
+rm -rf "$PENDING" "$OK" "$RB" "$BK"

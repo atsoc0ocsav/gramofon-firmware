@@ -1,0 +1,20 @@
+#!/bin/sh
+# Point the stock mDNSResponder's "wan" instance at whichever uplinks are up (wired eth0,
+# Wi-Fi client wcli) and restart it, so AirPlay is advertised on the home network.
+. /usr/share/libubox/jshn.sh 2>/dev/null
+devs=""
+for n in wwan wan; do
+	st=$(ubus call network.interface.$n status 2>/dev/null) || continue
+	json_load "$st"
+	json_get_var up up
+	json_get_var dev l3_device
+	[ "$up" = "1" ] && [ -n "$dev" ] && devs="$devs $dev"
+done
+devs=$(echo $devs)
+cur=$(uci -q get mDNSResponder.interfaces.wan)
+if [ "$devs" != "$cur" ] || [ "$1" = "force" ]; then
+	if [ -n "$devs" ]; then uci set mDNSResponder.interfaces.wan="$devs"; else uci -q delete mDNSResponder.interfaces.wan; fi
+	uci commit mDNSResponder
+	/etc/init.d/mDNSResponder restart >/dev/null 2>&1
+	logger -t gramofon "mDNS uplinks: ${devs:-none}"
+fi
