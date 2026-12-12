@@ -66,6 +66,34 @@ ap_start() {
 ap_stop() {
 	kill "$(cat /var/run/wifi-phy0.pid)" 2>/dev/null && logger -t gramofon "rescue access point off ($1)"
 }
+# netifd can believe an uplink has its default route while the kernel table has lost it
+# (seen 2026-12-12: subnet reachable, nothing beyond). Restore it from netifd's view.
+. /usr/share/libubox/jshn.sh
+route_repair() {
+	route -n | awk '$1=="0.0.0.0"{f=1} END{exit !f}' && return 0
+	for n in wwan wan; do
+		st=$(ubus call network.interface.$n status 2>/dev/null) || continue
+		json_load "$st"
+		json_get_var up up
+		json_get_var dev l3_device
+		json_get_var metric metric
+		[ "$up" = 1 ] && [ -n "$dev" ] || continue
+		json_select route 2>/dev/null || continue
+		gw=""
+		i=1
+		while json_select $i 2>/dev/null; do
+			json_get_var t target; json_get_var m mask; json_get_var nh nexthop
+			[ "$t" = 0.0.0.0 ] && [ "$m" = 0 ] && gw=$nh
+			json_select ..
+			i=$((i + 1))
+		done
+		[ -n "$gw" ] || continue
+		route add default gw "$gw" dev "$dev" metric "${metric:-0}" 2>/dev/null &&
+			logger -t gramofon "default route via $gw on $dev was missing from the kernel; restored" && return 0
+	done
+	return 1
+}
+
 rescue_ap() { # called every 30 s; acts after two equal readings, so a blip does not flap it
 	mode=$(uci -q get gramofon.main.rescue_ap); mode=${mode:-auto}
 	if [ "$mode" = on ] || ! uplink_ok; then want=on; else want=off; fi
@@ -124,6 +152,7 @@ while :; do
 		if online && [ "$tick" -ge "$next_ntp" ]; then
 			if sync_clock; then next_ntp=$((tick + 10800)); else next_ntp=$((tick + 300)); fi # 6 h / 10 min
 		fi
+		route_repair
 		/opt/gramofon/bin/mdns-sync
 		rescue_ap
 	fi
