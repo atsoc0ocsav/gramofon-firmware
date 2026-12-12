@@ -76,6 +76,14 @@ table.kv td:first-child{color:var(--mut);width:42%}
 </div></section>
 
 <section class="tab" id="t-music">
+<div class="card"><h2>Now playing</h2>
+<div id="np" class="mut">Nothing playing</div>
+<table class="kv" style="margin-top:10px"><tr><td>Spotify volume</td><td id="np-spvol">–</td></tr></table>
+<p class="hint" style="margin-top:10px">Play, pause, skip and volume are controlled from the phone or computer that is playing, so they stay in step with the app.</p></div>
+<div class="card"><h2>Output level</h2>
+<p class="hint">The level the Gramofon sends to the amplifier, whatever is playing. Set it once to suit the amplifier input (start low, raise until the amplifier's own volume knob has a comfortable range), then leave it. Use the test tone below to compare.</p>
+<div style="display:flex;align-items:center;gap:12px"><input type="range" id="lvl" min="0" max="15" step="1" style="flex:1;padding:0"><b id="lvl-v" style="min-width:3.5em;text-align:right">–</b></div>
+<div class="btns"><button class="b p" onclick="post({api:'output_level',level:val('lvl')})">Set level</button></div></div>
 <div class="card"><h2>Spotify Connect</h2>
 <p class="hint">In the Spotify app, tap the devices icon and choose the Gramofon. Needs Spotify Premium. The first time, the phone must be on the same network as the Gramofon; after that the login is remembered.</p>
 <div id="sp-status" class="mut"></div>
@@ -127,7 +135,7 @@ table.kv td:first-child{color:var(--mut);width:42%}
 <div id="toast"></div>
 
 <script>
-var CSRF='__CSRF_TOKEN__', S=null, filled=false, SCAN=[];
+var CSRF='__CSRF_TOKEN__', S=null, filled=false, SCAN=[], lvlTouched=false;
 function $(id){return document.getElementById(id)}
 function val(id){return $(id).value}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -187,6 +195,12 @@ function render(s){
   $('w-current').innerHTML=!w.enabled?'Not connected to a home network yet.':(l&&l.associated?'Connected to <b>'+esc(l.ssid)+'</b> '+bars(l.signal)+' '+quality(l.signal)+' signal, channel '+l.channel+(l.bitrate?', '+Math.round(l.bitrate/1000)+' Mbit/s':''):'<span class="bad">Trying to connect to <b>'+esc(w.ssid)+'</b>…</span>');
   $('wdisc').style.display=w.enabled?'':'none';
   $('sp-status').innerHTML=!sp.enabled?'Spotify Connect is off.':sp.running?('Ready as <b>'+esc(sp.name)+'</b>'+(sp.logged_in?'':' (no Spotify account linked yet)')):'<span class="bad">Not running</span>';
+  var au=s.audio||{};
+  if(au.track&&a.playing){$('np').innerHTML='<b style="color:var(--ink)">'+esc(au.track.name)+'</b><br>'+esc(au.track.artists)+(au.track.album?' · '+esc(au.track.album):'')+'<br><span class="ok">Spotify</span>'}
+  else if(a.playing){$('np').innerHTML='<span class="ok">Playing</span> (AirPlay)'}
+  else{$('np').textContent=au.track?'Paused or stopped. Last track: '+au.track.name+' – '+au.track.artists:'Nothing playing'}
+  $('np-spvol').textContent=au.spotify_volume!=null?au.spotify_volume+' %':'–';
+  if(!lvlTouched&&au.output_level!=null){$('lvl').value=au.output_level;$('lvl-v').textContent=au.output_level+' / 15'}
   $('ap-status').innerHTML=a.running?('Ready as <b>'+esc(a.name)+'</b>'):'<span class="bad">Stopped</span>';
   $('sp_toggle').textContent=sp.enabled?'Turn off':'Turn on';
   $('lanaddr').textContent='http://'+(s.config.lan.ip||'')+'/cgi-bin/manage'; $('ntp_last').textContent=s.ntp.last||'never';
@@ -226,6 +240,7 @@ function disconnectWifi(){post(netFields(false)).then(function(j){if(j&&j.ok)fil
 function applyNetwork(){post(netFields(S&&S.wifi_client.enabled)).then(function(j){if(j&&j.ok)filled=false})}
 function applyLocal(){post({api:'local',ap_ssid:val('ap_ssid'),ap_key:val('ap_key'),lan_ip:val('lan_ip'),lan_mask:val('lan_mask')}).then(function(j){if(j&&j.ok)$('ap_key').value=''})}
 function changePw(){post({api:'password',current:val('pw_cur'),'new':val('pw_new'),again:val('pw_again')}).then(function(j){if(j&&j.ok){['pw_cur','pw_new','pw_again'].forEach(function(id){$(id).value=''})}})}
+$('lvl').oninput=function(){lvlTouched=true;$('lvl-v').textContent=this.value+' / 15'};
 refresh(); setInterval(refresh,5000);
 </script>
 </body></html>

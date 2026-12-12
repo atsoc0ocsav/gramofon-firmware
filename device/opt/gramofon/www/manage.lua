@@ -40,7 +40,8 @@ end
 
 local function exists(p) local f = io.open(p, "r"); if f then f:close(); return true end; return false end
 
-local function trim(s) return (s or ""):gsub("^%s+", ""):gsub("%s+$", "") end
+-- one return value only: gsub also returns a count, which would leak into e.g. tonumber(trim(x))
+local function trim(s) local r = (s or ""):gsub("^%s+", ""):gsub("%s+$", ""); return r end
 
 local function cmd(c)
 	local p = io.popen(c .. " 2>/dev/null"); if not p then return "" end
@@ -196,6 +197,17 @@ local function status()
 			time_synced = exists(NTP_OK),
 		},
 		airplay = airplay_status(),
+		audio = (function()
+			local lvl = tonumber(cmd("amixer cget numid=1 2>/dev/null | sed -n 's/.*: values=\\([0-9]*\\).*/\\1/p'"))
+			local t = {}
+			for l in ((readfile("/tmp/spotify-track") or "") .. "\n"):gmatch("([^\n]*)\n") do t[#t + 1] = l end
+			local sv = tonumber(trim(readfile("/tmp/spotify-volume") or ""))
+			return {
+				output_level = lvl, output_max = 15,
+				spotify_volume = sv and math.floor(sv * 100 / 65535 + 0.5) or nil,
+				track = (t[1] or "") ~= "" and { name = t[1], artists = t[2], album = t[3] } or nil,
+			}
+		end)(),
 		spotify = {
 			enabled = c:get("gramofon", "main", "spotify") ~= "0",
 			running = cmd("pidof librespot") ~= "",
@@ -520,6 +532,12 @@ local function post(f)
 		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "spotify", on and "1" or "0"); c:commit("gramofon")
 		os.execute(on and "/etc/init.d/spotify start >/dev/null 2>&1" or "/etc/init.d/spotify stop >/dev/null 2>&1")
 		return { ok = true, message = on and "Spotify Connect on" or "Spotify Connect off" }
+	elseif a == "output_level" then
+		local n = tonumber(f.level)
+		if not n or n < 0 or n > 15 or n % 1 ~= 0 then return { ok = false, error = "Level must be 0 to 15" } end
+		os.execute("amixer -q cset numid=1 " .. n .. "," .. n .. " >/dev/null 2>&1")
+		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "output_level", tostring(n)); c:commit("gramofon")
+		return { ok = true, message = "Output level " .. n .. " of 15 (kept after a restart)" }
 	elseif a == "password" then return set_password(f)
 	elseif a == "leds" then return set_leds(f)
 	elseif a == "ntp" then return set_ntp(f)

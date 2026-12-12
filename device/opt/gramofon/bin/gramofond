@@ -60,6 +60,9 @@ offline_for=0
 tick=0
 next_ntp=0
 /opt/gramofon/bin/mdns-sync force
+# restore the output level chosen on the page (sound card mixer, 0..15)
+lvl=$(uci -q get gramofon.main.output_level)
+[ -n "$lvl" ] && amixer -q cset numid=1 "$lvl,$lvl" >/dev/null 2>&1
 while :; do
 	mode=$(uci -q get gramofon.main.leds); idle=$(uci -q get gramofon.main.led_idle)
 	if [ -f $PENDING ]; then want=yellow
