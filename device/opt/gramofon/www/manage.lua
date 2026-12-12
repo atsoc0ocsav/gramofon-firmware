@@ -18,6 +18,7 @@ local PENDING = "/tmp/gramofon-apply-pending"
 local AIRPLAY_CONF = "/opt/airplay/etc/shairport-sync.conf"
 local APPLY_TIMEOUT = 120
 local CSRF_FILE = "/tmp/gramofon-csrf"
+local AUTH_KEYS = "/root/.ssh/authorized_keys" -- dropbear: key-only root login
 local NTP_OK = "/tmp/gramofon-ntp-ok"
 -- name shown on the page -> POSIX TZ string (uClibc reads /tmp/TZ)
 local TIMEZONES = {
@@ -228,8 +229,19 @@ local function status()
 		},
 		ap = {
 			ssid = c:get("wireless", "private", "ssid"), encryption = c:get("wireless", "private", "encryption"),
-			channel_setting = c:get("wireless", "radio", "channel"), live = wifi_live("wpriv"),
+			channel_setting = c:get("wireless", "radio", "channel"),
+			running = cmd("pidof hostapd") ~= "",
+			mode = c:get("gramofon", "main", "rescue_ap") or "auto",
+			live = cmd("pidof hostapd") ~= "" and wifi_live("wpriv") or nil,
 		},
+		ssh_keys = (function()
+			local out = array({})
+			for line in (readfile(AUTH_KEYS) or ""):gmatch("[^\n]+") do
+				local t, k, cm = line:match("^(%S+)%s+(%S+)%s*(.*)$")
+				if t and k then out[#out + 1] = { type = t, comment = cm, short = k:sub(1, 10) .. "…" .. k:sub(-10) } end
+			end
+			return out
+		end)(),
 		config = {},
 		ntp = {
 			servers = c:get("gramofon", "main", "ntp"),
@@ -438,6 +450,44 @@ end
 
 local HTTPD_CONF = "/etc/httpd.conf"
 
+local function read_keys()
+	local keys = {}
+	for line in (readfile(AUTH_KEYS) or ""):gmatch("[^\n]+") do keys[#keys + 1] = line end
+	return keys
+end
+
+local function write_keys(keys)
+	os.execute("umask 077; mkdir -p /root/.ssh")
+	local fh = io.open(AUTH_KEYS .. ".new", "w"); fh:write(table.concat(keys, "\n"), "\n"); fh:close()
+	os.execute("chmod 600 " .. AUTH_KEYS .. ".new && mv " .. AUTH_KEYS .. ".new " .. AUTH_KEYS)
+end
+
+local function ssh_key_add(line)
+	line = trim((line or ""):gsub("[\r\n]+", " "))
+	local t, k, cm = line:match("^(%S+)%s+([A-Za-z0-9+/=]+)%s*(.*)$")
+	local okt = { ["ssh-ed25519"] = true, ["ssh-rsa"] = true, ["ecdsa-sha2-nistp256"] = true,
+		["ecdsa-sha2-nistp384"] = true, ["ecdsa-sha2-nistp521"] = true }
+	if not t or not okt[t] or #k < 60 then
+		return { ok = false, error = "Paste a public key line: ssh-ed25519, ecdsa or ssh-rsa, as in ~/.ssh/id_ed25519.pub" }
+	end
+	if cm:find("[%c]") or #cm > 100 then return { ok = false, error = "Key comment is not valid" } end
+	local keys = read_keys()
+	for _, l in ipairs(keys) do if l:find(k, 1, true) then return { ok = false, error = "That key is already allowed" } end end
+	keys[#keys + 1] = t .. " " .. k .. (cm ~= "" and (" " .. cm) or "")
+	write_keys(keys)
+	return { ok = true, message = "Key added; it can log in as root now" }
+end
+
+local function ssh_key_remove(i)
+	local keys = read_keys()
+	i = tonumber(i)
+	if not i or not keys[i] then return { ok = false, error = "No such key" } end
+	if #keys == 1 then return { ok = false, error = "This is the last key; add another before removing it, or SSH is locked" } end
+	table.remove(keys, i)
+	write_keys(keys)
+	return { ok = true, message = "Key removed" }
+end
+
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local function base64(data)
 	return ((data:gsub(".", function(x)
@@ -539,6 +589,13 @@ local function post(f)
 		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "output_level", tostring(n)); c:commit("gramofon")
 		return { ok = true, message = "Output level " .. n .. " of 15 (kept after a restart)" }
 	elseif a == "password" then return set_password(f)
+	elseif a == "ssh_key_add" then return ssh_key_add(f.key)
+	elseif a == "ssh_key_remove" then return ssh_key_remove(f.index)
+	elseif a == "rescue_mode" then
+		if f.mode ~= "auto" and f.mode ~= "on" then return { ok = false, error = "bad mode" } end
+		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "rescue_ap", f.mode); c:commit("gramofon")
+		os.execute("touch /tmp/gramofon-rescue-now")
+		return { ok = true, message = f.mode == "on" and "Rescue Wi-Fi stays on" or "Rescue Wi-Fi now runs only when there is no home connection" }
 	elseif a == "leds" then return set_leds(f)
 	elseif a == "ntp" then return set_ntp(f)
 	elseif a == "ntp_sync" then return ntp_sync()
