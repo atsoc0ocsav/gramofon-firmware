@@ -10,9 +10,17 @@ cp etc/hotplug.d/iface/90-gramofon /etc/hotplug.d/iface/
 [ -f /etc/config/gramofon ] || cp etc/config/gramofon /etc/config/gramofon
 chmod 755 /opt/gramofon/bin/* /opt/gramofon/www/manage.lua /etc/init.d/gramofon /etc/init.d/wdfeed /etc/init.d/web \
 	/etc/hotplug.d/button/10-gramofon /etc/hotplug.d/iface/90-gramofon
+# Fon's web UI lives in the read-only image (/rom/www); deleting it through the overlay
+# hides it (whiteouts) at no flash cost. / then redirects to the management page.
+for e in /www/*; do
+	case "$e" in /www/cgi-bin) ;; *) rm -rf "$e" ;; esac
+done
+cp www/index.html /www/index.html
 mkdir -p /www/cgi-bin
 rm -f /www/cgi-bin/manage
 ln -s /opt/gramofon/www/manage.lua /www/cgi-bin/manage
+/etc/init.d/rpcd disable >/dev/null 2>&1 || true
+uci -q delete mDNSResponder.HTTPDRPCPriv; uci commit mDNSResponder
 # Fon's ideafixd is its procd stand-in: it launches uhttpd, rpcd, dnsmasqhelper and mdnshelper,
 # holds /dev/watchdog, and resets the board once the daemons it supervises are gone.
 # 1. Web server and rpcd move to /etc/init.d/web (own respawn loop, full uhttpd arguments).

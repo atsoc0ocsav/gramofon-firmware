@@ -27,7 +27,7 @@ yet confirmed.
 | --- | --- | --- |
 | AirPlay 1 receiver | shairport-sync 5.8.2 | ALSA `hw:0,0` (the PCM only takes S32), software volume, FFmpeg 9.1 reduced to the `alac` and `pcm_s16be` decoders, mbedtls 3.6.8, alsa-lib 1.2.16.1 |
 | SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
-| Management page | Lua CGI on the stock uhttpd | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (Spotify and AirPlay names, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
+| Management page | Lua CGI on the stock uhttpd (Fon's web UI and its `rpcd` JSON-RPC API on `/api` are removed; `/` redirects to the page) | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (Spotify and AirPlay names, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
 | Spotify Connect | librespot 0.8.0 + `spotplay` | librespot runs with `--passthrough` and the pipe backend, so it never decodes; `spotplay` (`player/spotplay.c`) decodes with Tremor (fixed point, the CPU has no FPU) and plays on ALSA. librespot is 6.9 MB, so both are stored xz-compressed in flash and unpacked to `/tmp` at start (UPX stubs need `memfd_create`, which Linux 3.3 lacks). Patched for the old kernel: IPv4 fallback for the discovery server, `SO_REUSEPORT` optional in libmdns (`patches/`). Login comes from the Spotify app over zeroconf and is cached in `/etc/spotify` |
 | `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks |
 | `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
