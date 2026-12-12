@@ -1,6 +1,7 @@
 #!/bin/sh
 # Point the stock mDNSResponder's "wan" instance at whichever uplinks are up (wired eth0,
-# Wi-Fi client wcli) and restart it, so AirPlay is advertised on the home network.
+# Wi-Fi client wcli) and restart it, so AirPlay is advertised on the home network; the
+# "private" (rescue AP) instance runs only when no uplink is up.
 . /usr/share/libubox/jshn.sh 2>/dev/null
 devs=""
 for n in wwan wan; do
@@ -20,9 +21,18 @@ if [ "$(uci -q get mDNSResponder.interfaces)" != interfaces ]; then
 	logger -t gramofon "mDNS: recreated the missing interfaces section"
 	set -- force
 fi
-if ! grep -q "list private 'br-lan'" /etc/config/mDNSResponder; then
+# The rescue-AP responder (br-lan) runs only while there is no uplink. Running it next to the
+# uplink one made the Gramofon announce gramofon.local with its br-lan addresses
+# (192.168.10.1, 169.254.10.1) on the home network too; the uplink responder then saw its own
+# name taken and renamed itself gramofon-2.local (seen 2026-12-12). Rescue-AP clients reach
+# the page at 192.168.10.1 anyway.
+has_private=$(grep -c "list private 'br-lan'" /etc/config/mDNSResponder)
+if [ -z "$devs" ] && [ "$has_private" = 0 ]; then
 	uci -q delete mDNSResponder.interfaces.private
 	uci add_list mDNSResponder.interfaces.private=br-lan
+	set -- force
+elif [ -n "$devs" ] && [ "$has_private" != 0 ]; then
+	uci -q delete mDNSResponder.interfaces.private
 	set -- force
 fi
 cur=$(uci -q get mDNSResponder.interfaces.wan)
@@ -30,6 +40,16 @@ if [ "$devs" != "$cur" ] || [ "$1" = "force" ]; then
 	uci -q delete mDNSResponder.interfaces.wan
 	for d in $devs; do uci add_list mDNSResponder.interfaces.wan="$d"; done
 	uci commit mDNSResponder
-	/etc/init.d/mDNSResponder restart >/dev/null 2>&1
+	# The stock stop sends SIGTERM, which mDNSResponder ignores when started from gramofond
+	# (SIGTERM is inherited as ignored), so every restart left the old responders running
+	# (three found on 2026-12-12). It exits cleanly on SIGINT, sending its goodbye records.
+	/etc/init.d/mDNSResponder stop >/dev/null 2>&1
+	for p in $(pgrep -f '^/usr/bin/mDNSResponder '); do kill -INT "$p"; done
+	i=0
+	while pgrep -f '^/usr/bin/mDNSResponder ' >/dev/null && [ $i -lt 5 ]; do sleep 1; i=$((i + 1)); done
+	for p in $(pgrep -f '^/usr/bin/mDNSResponder '); do kill -KILL "$p"; done
+	/etc/init.d/mDNSResponder start >/dev/null 2>&1
 	logger -t gramofon "mDNS uplinks: ${devs:-none}"
+	# librespot binds its own mDNS to the uplink addresses at start; follow the change
+	[ -f /var/run/spotify-loop.pid ] && { /etc/init.d/spotify stop; /etc/init.d/spotify start; } >/dev/null 2>&1
 fi

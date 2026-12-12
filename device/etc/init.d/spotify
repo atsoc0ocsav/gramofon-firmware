@@ -14,6 +14,13 @@ unpack() { # unpack <name>
 	"$DIR/bin/xzminidec" < "$DIR/$1.xz" > "$RUN/$1.new" && chmod 755 "$RUN/$1.new" && mv "$RUN/$1.new" "$RUN/$1"
 }
 
+uplink_ips() { # comma-separated IPv4 addresses of the uplinks that are up (wwan, wan)
+	for n in wwan wan; do
+		ubus call network.interface.$n status 2>/dev/null |
+			sed -n '/"ipv4-address"/,/]/s/.*"address": "\([0-9.]*\)".*/\1/p'
+	done | tr '\n' ',' | sed 's/,$//'  # busybox here has no paste
+}
+
 start() {
 	[ "$(uci -q get gramofon.main.spotify)" = 0 ] && return 0
 	[ -f "$LOOPPID" ] && kill -0 "$(cat $LOOPPID)" 2>/dev/null && return 0
@@ -22,6 +29,11 @@ start() {
 	unpack spotplay || { logger -t spotify "cannot unpack spotplay"; return 1; }
 	NAME=$(uci -q get gramofon.main.spotify_name); NAME=${NAME:-Gramofon}
 	BITRATE=$(uci -q get gramofon.main.spotify_bitrate); BITRATE=${BITRATE:-320}
+	# librespot's own mDNS responder answers <hostname>.local with every address on the box,
+	# rescue AP ones included (192.168.10.1, 169.254.10.1), which clashed with mDNSResponder
+	# and sent phones to unreachable addresses. Bind it to the uplink addresses only;
+	# mdns-sync restarts this service when the uplinks change.
+	IPS=$(uplink_ips)
 	export ALSA_CONFIG_DIR=/opt/airplay/share/alsa
 	(
 		trap 'exit 0' TERM
@@ -30,7 +42,8 @@ start() {
 			(
 				"$RUN/librespot" --name "$NAME" --device-type speaker --backend pipe --passthrough \
 					--bitrate "$BITRATE" --cache "$CACHE" --disable-audio-cache \
-					--onevent "$DIR/bin/onevent" --zeroconf-port 4070 --initial-volume 60 2>&3 |
+					--onevent "$DIR/bin/onevent" --zeroconf-port 4070 ${IPS:+--zeroconf-interface "$IPS"} \
+					--initial-volume 60 2>&3 |
 					"$RUN/spotplay" -v /tmp/spotify-volume 2>&3
 			) 3>&1 | logger -t spotify
 			logger -t spotify "librespot exited; restarting in 5 s"
