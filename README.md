@@ -29,7 +29,7 @@ yet confirmed.
 | SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
 | Management page | Lua CGI on the stock uhttpd (Fon's web UI and its `rpcd` JSON-RPC API on `/api` are removed; `/` redirects to the page) | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (Spotify and AirPlay names, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
 | Spotify Connect | librespot 0.8.0 + `spotplay` | librespot runs with `--passthrough` and the pipe backend, so it never decodes; `spotplay` (`player/spotplay.c`) decodes with Tremor (fixed point, the CPU has no FPU) and plays on ALSA. librespot is 6.9 MB, so both are stored xz-compressed in flash and unpacked to `/tmp` at start (UPX stubs need `memfd_create`, which Linux 3.3 lacks). Patched for the old kernel: IPv4 fallback for the discovery server, `SO_REUSEPORT` optional in libmdns (`patches/`). Login comes from the Spotify app over zeroconf and is cached in `/etc/spotify` |
-| `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks |
+| `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks, and the rescue access point: by default it broadcasts only while there is no home connection (Wi-Fi or wired), stopping and starting `hostapd` alone so the Wi-Fi client stays connected |
 | `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
 | `dns-sd` shim | shell | registers AirPlay with Fon's mDNSResponder, whose client library is broken |
 
@@ -132,6 +132,10 @@ command and prints the reply.
   over the watchdog (`/sbin/watchdog` is missing, BusyBox has no applet).
 - `busybox ps` truncates command lines; read `/proc/<pid>/cmdline` before copying a daemon's
   arguments (uhttpd's listen address was cut off).
+- The stock mDNSResponder init script reads its interface lists with `config_list_foreach`,
+  so they must be uci lists (`add_list`); a plain `uci set` silently stops the responder.
+- SSH is key-only (password authentication is compiled out of dropbear). Keys can be added
+  and removed on the page (Device tab) or in `/root/.ssh/authorized_keys`.
 - `uhttpd -m` hashes with an empty salt; `mkhash` (`player/mkhash.c`) makes a salted MD5-crypt
   from stdin. uhttpd only reads `/etc/httpd.conf` at start, and kills a CGI's children when
   the response ends, so the page restarts it through `start-stop-daemon -b`.
