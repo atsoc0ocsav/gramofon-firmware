@@ -1,0 +1,6 @@
+#!/bin/sh
+# Make uhttpd re-read /etc/httpd.conf: kill it and let the /etc/init.d/web loop restart it.
+# Started detached (start-stop-daemon -b) from the management CGI, because uhttpd kills a
+# CGI's children when the response ends.
+sleep 1
+killall uhttpd

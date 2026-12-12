@@ -424,6 +424,56 @@ local function ntp_sync()
 	return { ok = false, error = "No NTP server answered (tried " .. table.concat(list, ", ") .. "). Is the Gramofon online?" }
 end
 
+local HTTPD_CONF = "/etc/httpd.conf"
+
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+local function base64(data)
+	return ((data:gsub(".", function(x)
+		local r, b = "", x:byte()
+		for i = 8, 1, -1 do r = r .. (b % 2 ^ i - b % 2 ^ (i - 1) > 0 and "1" or "0") end
+		return r
+	end) .. "0000"):gsub("%d%d%d?%d?%d?%d?", function(x)
+		if #x < 6 then return "" end
+		local c = 0
+		for i = 1, 6 do c = c + (x:sub(i, i) == "1" and 2 ^ (6 - i) or 0) end
+		return B64:sub(c + 1, c + 1)
+	end) .. ({ "", "==", "=" })[#data % 3 + 1])
+end
+
+-- The current password is checked by asking uhttpd itself (over loopback) whether the
+-- credentials are accepted; this uhttpd does not pass the browser's Authorization header
+-- to CGI.
+local function credentials_ok(user, pw)
+	local hdr = "Authorization: Basic " .. base64(user .. ":" .. pw)
+	return os.execute("wget -q -O /dev/null --header " .. shq(hdr) ..
+		" http://127.0.0.1/cgi-bin/manage?api=ping >/dev/null 2>&1") == 0
+end
+
+local function set_password(f)
+	local cur, new, again = f.current or "", f.new or "", f.again or ""
+	local auth = readfile(HTTPD_CONF) or ""
+	local user = auth:match("/cgi%-bin/manage:([^:\n]+):")
+	if not user then return { ok = false, error = "No password is configured in " .. HTTPD_CONF } end
+	if new ~= again then return { ok = false, error = "The two new passwords differ" } end
+	if #new < 10 or #new > 64 then return { ok = false, error = "Use 10 to 64 characters" } end
+	if new:find("[%c:]") then return { ok = false, error = "The password cannot contain ':' or control characters" } end
+	if not credentials_ok(user, cur) then return { ok = false, error = "The current password is wrong" } end
+	-- salted MD5-crypt via mkhash (uhttpd -m uses an empty salt); the password goes in on
+	-- stdin through a 0600 temp file, never on a command line
+	local tmp = "/tmp/gramofon-pw." .. tostring(os.time())
+	os.execute("umask 077; : > " .. tmp)
+	local fh = io.open(tmp, "w"); fh:write(new, "\n"); fh:close()
+	local newhash = cmd("/opt/gramofon/bin/mkhash < " .. tmp)
+	os.remove(tmp)
+	if not newhash:match("^%$1%$[^%$]+%$") then return { ok = false, error = "Could not hash the new password" } end
+	fh = io.open(HTTPD_CONF .. ".new", "w"); fh:write("/cgi-bin/manage:", user, ":", newhash, "\n"); fh:close()
+	os.execute("chmod 600 " .. HTTPD_CONF .. ".new && mv " .. HTTPD_CONF .. ".new " .. HTTPD_CONF)
+	-- uhttpd reads httpd.conf only at start; restart it from a fully detached process,
+	-- because uhttpd kills this CGI's children when the response ends
+	os.execute("start-stop-daemon -S -b -x /opt/gramofon/bin/restart-httpd >/dev/null 2>&1")
+	return { ok = true, message = "Password changed. Your browser will ask for the new one." }
+end
+
 local function post(f)
 	local a = f.api
 	if a == "network" then return apply_network(f)
@@ -470,6 +520,7 @@ local function post(f)
 		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "spotify", on and "1" or "0"); c:commit("gramofon")
 		os.execute(on and "/etc/init.d/spotify start >/dev/null 2>&1" or "/etc/init.d/spotify stop >/dev/null 2>&1")
 		return { ok = true, message = on and "Spotify Connect on" or "Spotify Connect off" }
+	elseif a == "password" then return set_password(f)
 	elseif a == "leds" then return set_leds(f)
 	elseif a == "ntp" then return set_ntp(f)
 	elseif a == "ntp_sync" then return ntp_sync()
@@ -519,6 +570,8 @@ if method == "POST" then
 	reply(res)
 elseif query.api == "status" then
 	reply(status())
+elseif query.api == "ping" then
+	reply({ ok = true })
 elseif query.api == "scan" then
 	reply(scan())
 else
