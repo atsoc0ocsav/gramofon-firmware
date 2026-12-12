@@ -36,3 +36,10 @@ stop() {
 	killall uhttpd 2>/dev/null
 	return 0
 }
+
+# rc.common's restart() runs `trap '' TERM` before start, so every daemon started by a
+# restart would inherit SIGTERM as ignored and outlive the next stop (seen 2026-12-12).
+restart() {
+	stop "$@"
+	start "$@"
+}

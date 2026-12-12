@@ -11,6 +11,18 @@ start() {
 }
 
 stop() {
-	[ -f "$PID" ] && kill "$(cat $PID)" 2>/dev/null
+	if [ -f "$PID" ]; then
+		p=$(cat "$PID")
+		kill "$p" 2>/dev/null && sleep 1
+		# an instance started before the restart() fix below ignores SIGTERM
+		grep -q gramofond "/proc/$p/cmdline" 2>/dev/null && kill -KILL "$p"
+	fi
 	rm -f "$PID"
+}
+
+# rc.common's restart() runs `trap '' TERM` before start, so every daemon started by a
+# restart would inherit SIGTERM as ignored and outlive the next stop (seen 2026-12-12).
+restart() {
+	stop "$@"
+	start "$@"
 }

@@ -10,3 +10,10 @@ stop() {
 	[ -f /var/run/dropbear.pid ] && kill "$(cat /var/run/dropbear.pid)" 2>/dev/null
 	rm -f /var/run/dropbear.pid
 }
+
+# rc.common's restart() runs `trap '' TERM` before start, so every daemon started by a
+# restart would inherit SIGTERM as ignored and outlive the next stop (seen 2026-12-12).
+restart() {
+	stop "$@"
+	start "$@"
+}
