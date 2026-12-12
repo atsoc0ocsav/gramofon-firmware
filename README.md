@@ -12,6 +12,8 @@ Spotify account: Spotify refuses librespot the audio decryption keys for account
 after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no
 known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)).
 Older accounts are reported to still work.
+For those accounts, [docs/soloist-relay.md](docs/soloist-relay.md) runs Spotify's official
+Soloist receiver on a small x86_64 container and relays it to the Gramofon over AirPlay.
 
 ## Hardware
 
@@ -155,6 +157,8 @@ command and prints the reply.
 To run the Gramofon on a different VLAN or subnet from the phones (an IoT network, for
 example), see [docs/networking.md](docs/networking.md): the mDNS repeater, the ports in each
 direction and an OPNsense walk-through.
+For the Spotify relay's flows (container, Gramofon, phones), see
+[docs/soloist-relay.md](docs/soloist-relay.md#network).
 
 ## Roadmap
 
