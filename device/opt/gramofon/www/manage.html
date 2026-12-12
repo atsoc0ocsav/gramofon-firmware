@@ -2,189 +2,230 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gramofon</title>
 <style>
-:root{--b:#ddd;--mut:#666;--ok:#1a7f37;--bad:#b42318;--warn:#9a6700}
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1d1f23;--mut:#6b7280;--line:#e5e7eb;--acc:#0b57d0;--ok:#15803d;--bad:#b91c1c;--warn:#a16207;--r:12px}
 *{box-sizing:border-box}
-body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:760px;margin:1em auto;padding:0 1em;color:#222;line-height:1.35}
-h1{font-size:1.4em;margin:.2em 0 .6em} h2{font-size:1.1em;margin:0 0 .6em}
-section{border:1px solid var(--b);border-radius:8px;padding:1em;margin:0 0 1em}
-table{border-collapse:collapse;width:100%} td{padding:.3em .4em;border-bottom:1px solid #eee;vertical-align:top}
-td:first-child{color:var(--mut);width:34%}
-label{display:block;margin:.5em 0 .15em;color:var(--mut);font-size:.9em}
-input,select{padding:.45em;font-size:1em;width:100%;max-width:22em;border:1px solid #bbb;border-radius:4px}
-.row{display:flex;gap:1em;flex-wrap:wrap}.row>div{flex:1;min-width:12em}
-button{padding:.5em 1em;margin:.6em .3em 0 0;font-size:1em;border:1px solid #888;border-radius:4px;background:#f6f6f6;cursor:pointer}
-button.primary{background:#0b57d0;color:#fff;border-color:#0b57d0}
-.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut);font-size:.9em}
-#msg{position:sticky;top:0;z-index:2;padding:.6em .8em;border-radius:6px;margin:0 0 1em;display:none}
-#msg.show{display:block}#msg.info{background:#e8f0fe}#msg.err{background:#fde8e8}
-#pending{display:none;background:#fff4ce;border:1px solid #e3b341;padding:.8em;border-radius:6px;margin-bottom:1em}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
+header{background:#111827;color:#fff;padding:14px 16px 0}
+header h1{margin:0 0 10px;font-size:1.25em;font-weight:600;display:flex;align-items:center;gap:10px}
+#led{width:12px;height:12px;border-radius:50%;background:#555;box-shadow:0 0 0 2px #333}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{flex:none;background:none;border:0;color:#cbd5e1;padding:10px 14px;font-size:.95em;border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:#fff;border-bottom-color:#60a5fa}
+@media(max-width:480px){nav button{padding:10px 9px;font-size:.9em}header{padding:12px 10px 0}}
+main{max-width:720px;margin:0 auto;padding:14px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin:0 0 14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.card h2{margin:0 0 4px;font-size:1.05em}.card p.hint{margin:0 0 12px;color:var(--mut);font-size:.9em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.tile{background:var(--card);border-radius:var(--r);padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tile .k{color:var(--mut);font-size:.8em;text-transform:uppercase;letter-spacing:.04em}
+.tile .v{font-size:1.15em;font-weight:600;margin-top:4px}.tile .s{color:var(--mut);font-size:.88em;margin-top:2px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+label{display:block;margin:12px 0 4px;font-size:.88em;color:var(--mut)}
+input,select{width:100%;padding:10px;font-size:1em;border:1px solid #cfd4dc;border-radius:8px;background:#fff}
+input:focus,select:focus{outline:2px solid #93c5fd;border-color:var(--acc)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.row{grid-template-columns:1fr}}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button.b{padding:10px 16px;font-size:.95em;border-radius:8px;border:1px solid #cfd4dc;background:#fff;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}button.d{color:var(--bad);border-color:#f3c2c2}
+button.b:disabled{opacity:.5;cursor:default}
+.nets{border:1px solid var(--line);border-radius:8px;margin-top:10px;max-height:300px;overflow:auto}
+.net{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.net:last-child{border-bottom:0}.net:hover{background:#f8fafc}.net.sel{background:#eff6ff}
+.net .n{flex:1;font-weight:500}.net .m{color:var(--mut);font-size:.85em}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px}.bars i{width:4px;background:#d1d5db;border-radius:1px}
+.bars i:nth-child(1){height:4px}.bars i:nth-child(2){height:7px}.bars i:nth-child(3){height:10px}.bars i:nth-child(4){height:14px}
+.bars.l1 i:nth-child(-n+1),.bars.l2 i:nth-child(-n+2),.bars.l3 i:nth-child(-n+3),.bars.l4 i{background:#16a34a}
+.bars.l1 i:nth-child(1){background:#dc2626}.bars.l2 i:nth-child(-n+2){background:#d97706}
+details{margin-top:12px}summary{cursor:pointer;color:var(--acc);font-size:.92em}
 .static{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 16px;border-radius:10px;max-width:90%;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;z-index:10}
+#toast.err{background:#991b1b}
+#pending{display:none;background:#fef3c7;border:1px solid #f59e0b;border-radius:var(--r);padding:14px;margin-bottom:14px}
+table.kv{width:100%;border-collapse:collapse}table.kv td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top;font-size:.93em}
+table.kv td:first-child{color:var(--mut);width:42%}
+.legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 </style></head><body>
-<h1>Gramofon</h1>
-<div id="msg"></div>
-<div id="pending"><b>Network change applied.</b> If the Gramofon is still reachable, keep the new settings; otherwise they are undone automatically in <b id="left">?</b> s.
-<br><button class="primary" onclick="post({api:'confirm'})">Keep these settings</button><button onclick="post({api:'rollback'})">Undo now</button></div>
+<header><h1><span id="led" title="LED"></span>Gramofon</h1>
+<nav id="nav"><button data-t="home" class="on">Overview</button><button data-t="wifi">Wi-Fi</button><button data-t="music">Music</button><button data-t="net">Network</button><button data-t="dev">Device</button></nav></header>
+<main>
+<div id="pending"><b>New network settings applied.</b> Can you still reach this page? Keep them, or they are undone automatically in <b id="left">?</b> s.
+<div class="btns"><button class="b p" onclick="post({api:'confirm'})">Keep these settings</button><button class="b" onclick="post({api:'rollback'})">Undo now</button></div></div>
 
-<section><h2>Status</h2>
-<table id="st"></table>
-<p class="mut">Refreshes every 5 s. Times come from the Gramofon's clock, which is set from the network once it is online.</p>
+<section class="tab on" id="t-home">
+<div class="tiles">
+<div class="tile"><div class="k">Music</div><div class="v" id="o-music">…</div><div class="s" id="o-music-s"></div></div>
+<div class="tile"><div class="k">Home Wi-Fi</div><div class="v" id="o-wifi">…</div><div class="s" id="o-wifi-s"></div></div>
+<div class="tile"><div class="k">Device</div><div class="v" id="o-dev">…</div><div class="s" id="o-dev-s"></div></div>
+</div>
+<div class="card"><h2>Details</h2><table class="kv" id="o-details"></table></div>
 </section>
 
-<section><h2>Home Wi-Fi (client)</h2>
-<label><input type="checkbox" id="wifi_enabled" style="width:auto"> Connect to a Wi-Fi network</label>
-<div class="row"><div>
-<label for="wifi_ssid">Network name (SSID)</label><input id="wifi_ssid" maxlength="32" list="ssids">
-<datalist id="ssids"></datalist>
-</div><div>
-<label for="wifi_encryption">Security</label>
-<select id="wifi_encryption"><option value="psk2">WPA2-Personal</option><option value="psk-mixed">WPA/WPA2-Personal</option><option value="psk">WPA-Personal</option><option value="none">Open</option></select>
-</div></div>
-<label for="wifi_key">Password <span class="mut" id="keyhint"></span></label><input id="wifi_key" type="password" maxlength="63" autocomplete="new-password">
-<button onclick="doScan()">Scan for networks</button> <span class="mut" id="scanmsg"></span>
-<table id="scan"></table>
-<h2 style="margin-top:1em">Wi-Fi client addressing</h2>
-<div id="wwan_block"></div>
+<section class="tab" id="t-wifi">
+<div class="card"><h2>Connect to your home Wi-Fi</h2>
+<p class="hint">Pick a network, enter its password, connect. The Gramofon keeps its own access point as a fallback, and a wrong password is undone automatically.</p>
+<div id="w-current" class="mut"></div>
+<div class="btns"><button class="b" id="scanbtn" onclick="doScan()">Scan for networks</button></div>
+<div class="nets" id="nets" style="display:none"></div>
+<label for="wifi_ssid">Network name</label><input id="wifi_ssid" maxlength="32" autocomplete="off" placeholder="Pick from the list or type it">
+<label for="wifi_key">Password <span id="keyhint"></span></label><input id="wifi_key" type="password" maxlength="63" autocomplete="new-password">
+<details><summary>Security and addressing</summary>
+<label for="wifi_encryption">Security</label><select id="wifi_encryption"><option value="psk2">WPA2-Personal</option><option value="psk-mixed">WPA/WPA2-Personal</option><option value="psk">WPA-Personal (old)</option><option value="none">Open (no password)</option></select>
+<div id="wwan_block"></div></details>
+<div class="btns"><button class="b p" onclick="connectWifi()">Connect</button><button class="b d" id="wdisc" style="display:none" onclick="if(confirm('Disconnect from the home Wi-Fi?'))disconnectWifi()">Disconnect</button></div>
+</div></section>
+
+<section class="tab" id="t-music">
+<div class="card"><h2>Spotify Connect</h2>
+<p class="hint">In the Spotify app, tap the devices icon and choose the Gramofon. Needs Spotify Premium. The first time, the phone must be on the same network as the Gramofon; after that the login is remembered.</p>
+<div id="sp-status" class="mut"></div>
+<label for="sp_name">Name shown in Spotify</label><input id="sp_name" maxlength="32">
+<div class="btns"><button class="b p" onclick="post({api:'spotify_name',name:val('sp_name')})">Save name</button><button class="b" onclick="post({api:'spotify_restart'})">Restart</button><button class="b" id="sp_toggle" onclick="post({api:'spotify_enable',on:S&&S.spotify.enabled?'0':'1'})">Turn off</button><button class="b d" onclick="if(confirm('Forget the Spotify login on the Gramofon?'))post({api:'spotify_forget'})">Forget login</button></div>
+</div>
+<div class="card"><h2>AirPlay</h2>
+<p class="hint">On an iPhone, iPad or Mac, open the AirPlay menu and choose the Gramofon.</p>
+<div id="ap-status" class="mut"></div>
+<label for="ap_name">Name shown in AirPlay</label><input id="ap_name" maxlength="32">
+<div class="btns"><button class="b p" onclick="post({api:'airplay_name',name:val('ap_name')})">Save name</button><button class="b" onclick="post({api:'airplay_restart'})">Restart</button><button class="b" onclick="post({api:'airplay_stop'})">Stop</button></div>
+</div>
+<div class="card"><h2>Test the speakers</h2><p class="hint">Plays a quiet 3-second tone. It interrupts anything playing.</p>
+<div class="btns"><button class="b" onclick="post({api:'tone'})">Play test tone</button></div></div>
 </section>
 
-<section><h2>Wired uplink (WAN port)</h2>
+<section class="tab" id="t-net">
+<div class="card"><h2>Wired connection (WAN port)</h2><p class="hint">Use this if the Gramofon is plugged into your router with a cable.</p>
 <div id="wan_block"></div>
+<div class="btns"><button class="b p" onclick="applyNetwork()">Apply</button></div></div>
+<div class="card"><h2>Gramofon's own Wi-Fi (rescue network)</h2>
+<p class="hint">Always on, so you can reach this page even when the home Wi-Fi is wrong: join it, then open <b id="lanaddr"></b>. The LAN port is on the same network.</p>
+<div class="row"><div><label for="ap_ssid">Network name</label><input id="ap_ssid" maxlength="32"></div>
+<div><label for="ap_key">New password <span class="mut">(leave empty to keep)</span></label><input id="ap_key" type="password" maxlength="63" autocomplete="new-password"></div></div>
+<details><summary>Address</summary><div class="row"><div><label for="lan_ip">IP address</label><input id="lan_ip"></div><div><label for="lan_mask">Netmask</label><input id="lan_mask"></div></div></details>
+<div class="btns"><button class="b p" onclick="applyLocal()">Apply</button></div></div>
 </section>
 
-<p><button class="primary" onclick="applyNetwork()">Apply network settings</button>
-<span class="mut">Changes are undone automatically after 120 s unless you confirm them, so a mistake cannot lock you out.</span></p>
-
-<section><h2>Local access point and LAN port (rescue network)</h2>
-<p class="mut">Always on, so you can reach this page even when the home Wi-Fi is wrong. Address <b id="lanaddr"></b>.</p>
-<div class="row"><div><label for="ap_ssid">Access point name</label><input id="ap_ssid" maxlength="32"></div>
-<div><label for="ap_key">New access point password <span class="mut">(empty = keep)</span></label><input id="ap_key" type="password" maxlength="63" autocomplete="new-password"></div></div>
-<div class="row"><div><label for="lan_ip">IP address</label><input id="lan_ip"></div><div><label for="lan_mask">Netmask</label><input id="lan_mask"></div></div>
-<button onclick="applyLocal()">Apply local network settings</button>
-</section>
-
-<section><h2>AirPlay</h2>
-<label for="ap_name">Speaker name</label><input id="ap_name" maxlength="32">
-<button onclick="post({api:'airplay_name',name:val('ap_name')})">Rename</button>
-<button onclick="post({api:'airplay_restart'})">Restart AirPlay</button>
-<button onclick="post({api:'airplay_stop'})">Stop AirPlay</button>
-<button onclick="post({api:'tone'})">Test tone</button>
-<p class="mut">The test tone briefly stops AirPlay (it holds the sound card), so it interrupts anything playing.</p>
-</section>
-
-<section><h2>Spotify Connect</h2>
-<p class="mut">Pick the Gramofon from the Spotify app's device list (needs a Premium account). The first time, the phone must be on the same network as the Gramofon; the login is then remembered here.</p>
-<label for="sp_name">Speaker name in Spotify</label><input id="sp_name" maxlength="32">
-<button onclick="post({api:'spotify_name',name:val('sp_name')})">Rename</button>
-<button onclick="post({api:'spotify_restart'})">Restart Spotify Connect</button>
-<button onclick="if(confirm('Forget the Spotify login stored on the Gramofon?'))post({api:'spotify_forget'})">Forget login</button>
-<button id="sp_toggle" onclick="post({api:'spotify_enable',on:S&&S.spotify.enabled?'0':'1'})">Turn off</button>
-</section>
-
-<section><h2>LED and button</h2>
-<div class="row"><div><label for="leds">LED</label><select id="leds"><option value="status">Show status</option><option value="off">Always off</option></select></div>
+<section class="tab" id="t-dev">
+<div class="card"><h2>Page password</h2><p class="hint">The password for this page (user <b>admin</b>). After a change your browser asks for the new one.</p>
+<label for="pw_cur">Current password</label><input id="pw_cur" type="password" autocomplete="current-password">
+<div class="row"><div><label for="pw_new">New password <span class="mut">(10 to 64 characters)</span></label><input id="pw_new" type="password" autocomplete="new-password"></div>
+<div><label for="pw_again">New password again</label><input id="pw_again" type="password" autocomplete="new-password"></div></div>
+<div class="btns"><button class="b p" onclick="changePw()">Change password</button></div></div>
+<div class="card"><h2>Light</h2><p class="hint">The LED has three colours and no dimming.</p>
+<div class="row"><div><label for="leds">Mode</label><select id="leds"><option value="status">Show status</option><option value="off">Always off</option></select></div>
 <div><label for="led_idle">When idle and online</label><select id="led_idle"><option value="off">Off</option><option value="blue">Blue</option><option value="green">Green</option></select></div></div>
-<button onclick="post({api:'leds',leds:val('leds'),led_idle:val('led_idle')})">Save LED settings</button>
-<table style="margin-top:.8em">
-<tr><td colspan="2" class="mut">The LED is three on/off lines (red, green, blue), so it cannot be dimmed; colours are mixes of the three.</td></tr>
-<tr><td>Green</td><td>AirPlay or Spotify is playing</td></tr>
-<tr><td>Off (or your idle colour)</td><td>Online, nothing playing</td></tr>
-<tr><td>Red</td><td>No network uplink (Wi-Fi not connected and no wired address)</td></tr>
-<tr><td>Yellow</td><td>A network change is waiting for confirmation</td></tr>
-<tr><td>Button, short press</td><td>Stop what is playing (AirPlay restarts and drops the stream); purple flash</td></tr>
-<tr><td>Button, hold 3 to 8 s</td><td>Reconnect the network (Wi-Fi and wired restart); blue flash</td></tr>
-<tr><td>Button, hold 10 to 20 s</td><td>Reboot; red flash</td></tr>
-</table>
+<p class="legend mut" style="margin-top:12px"><span style="background:#16a34a"></span>playing &nbsp; <span style="background:#dc2626"></span>no network &nbsp; <span style="background:#eab308"></span>change waiting for confirmation</p>
+<div class="btns"><button class="b p" onclick="post({api:'leds',leds:val('leds'),led_idle:val('led_idle')})">Save</button></div></div>
+<div class="card"><h2>Clock</h2><p class="hint">Set automatically from the internet. Last update: <b id="ntp_last">never</b>.</p>
+<div class="row"><div><label for="timezone">Time zone</label><select id="timezone"></select></div>
+<div><label for="ntp_servers">Time servers <span class="mut">(optional)</span></label><input id="ntp_servers" placeholder="automatic"></div></div>
+<div class="btns"><button class="b p" onclick="post({api:'ntp',ntp_servers:val('ntp_servers'),timezone:val('timezone')})">Save</button><button class="b" onclick="toast('Contacting time servers…');post({api:'ntp_sync'})">Update now</button></div></div>
+<div class="card"><h2>Button on the case</h2><table class="kv">
+<tr><td>Short press</td><td>stop what is playing</td></tr><tr><td>Hold 3 to 8 s</td><td>reconnect the network</td></tr><tr><td>Hold 10 to 20 s</td><td>restart the Gramofon</td></tr></table></div>
+<div class="card"><h2>Restart</h2><div class="btns"><button class="b" onclick="post({api:'wifi_reconnect'})">Restart Wi-Fi</button><button class="b d" onclick="if(confirm('Restart the Gramofon? It is back in about a minute.'))post({api:'reboot'})">Restart Gramofon</button></div></div>
 </section>
-
-<section><h2>Clock</h2>
-<div class="row"><div><label for="ntp_servers">NTP servers <span class="mut">(space separated; empty = gateway, then pool.ntp.org)</span></label><input id="ntp_servers" placeholder="192.168.1.1 pool.ntp.org"></div>
-<div><label for="timezone">Time zone</label><select id="timezone"></select></div></div>
-<p class="mut">Last synchronisation: <span id="ntp_last">never</span>. The gateway and pool.ntp.org are always tried after your servers; the clock is re-synchronised every 6 hours.</p>
-<button onclick="post({api:'ntp',ntp_servers:val('ntp_servers'),timezone:val('timezone')})">Save time settings</button>
-<button onclick="msg('Contacting NTP servers...');post({api:'ntp_sync'})">Synchronise now</button>
-</section>
-
-<section><h2>System</h2>
-<button onclick="post({api:'wifi_reconnect'})">Restart Wi-Fi</button>
-<button onclick="if(confirm('Reboot the Gramofon?'))post({api:'reboot'})">Reboot</button>
-</section>
+</main>
+<div id="toast"></div>
 
 <script>
-var CSRF='__CSRF_TOKEN__', S=null, formFilled=false;
+var CSRF='__CSRF_TOKEN__', S=null, filled=false, SCAN=[];
 function $(id){return document.getElementById(id)}
 function val(id){return $(id).value}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function msg(t,err){var m=$('msg');m.textContent=t;m.className='show '+(err?'err':'info');clearTimeout(msg.t);msg.t=setTimeout(function(){m.className=''},err?12000:6000)}
-function post(o){
-  o.csrf=CSRF; var b=Object.keys(o).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(o[k])}).join('&');
-  return fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b})
-   .then(function(r){return r.json()}).then(function(j){
-     if(j.ok) msg(j.message||('Applied. Waiting for confirmation ('+(j.timeout||'')+' s)'));
-     else msg((j.errors?j.errors.join('; '):j.error)||'failed',true);
-     setTimeout(refresh,1200); return j})
-   .catch(function(e){msg('Request failed ('+e+'). If you just changed the network, reconnect and reload.',true)});
+function toast(t,err){var m=$('toast');m.textContent=t;m.className=err?'err':'';m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){m.style.display='none'},err?9000:4500)}
+function showTab(t){
+  var b=document.querySelector('#nav button[data-t="'+t+'"]'); if(!b)return;
+  document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('on',x===b)});
+  document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x.id==='t-'+t)});
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+  if(t==='wifi'&&!SCAN.length)doScan();
 }
-function ipBlock(p,title){
-  return '<div class="row"><div><label for="'+p+'_proto">'+title+'</label><select id="'+p+'_proto" onchange="toggle(\''+p+'\')">'+
-  '<option value="dhcp">DHCP (automatic)</option><option value="static">Static</option><option value="off">Off</option></select></div></div>'+
-  '<div class="static" id="'+p+'_static"><div class="row"><div><label>IP address</label><input id="'+p+'_ip"></div><div><label>Netmask</label><input id="'+p+'_mask" placeholder="255.255.255.0"></div></div>'+
-  '<div class="row"><div><label>Gateway</label><input id="'+p+'_gw"></div><div><label>DNS servers (space separated)</label><input id="'+p+'_dns"></div></div></div>';
+document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){showTab(b.dataset.t)}});
+if(location.hash)showTab(location.hash.slice(1));
+function post(o){
+  o.csrf=CSRF; var body=Object.keys(o).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(o[k]==null?'':o[k])}).join('&');
+  return fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+   .then(function(r){return r.json()}).then(function(j){
+     if(j.ok) toast(j.message||'Applied. Check you can still reach the page, then keep the settings.');
+     else toast((j.errors?j.errors.join(' · '):j.error)||'Something went wrong',true);
+     setTimeout(refresh,1200); return j})
+   .catch(function(){toast('No answer from the Gramofon. If you changed the network, reconnect and reload.',true)});
+}
+function bars(dbm){var l=dbm>=-60?4:dbm>=-70?3:dbm>=-80?2:1;return '<span class="bars l'+l+'" title="'+dbm+' dBm"><i></i><i></i><i></i><i></i></span>'}
+function quality(dbm){return dbm>=-60?'excellent':dbm>=-70?'good':dbm>=-80?'fair':'weak'}
+function ipBlock(p){
+  return '<label for="'+p+'_proto">IP address</label><select id="'+p+'_proto" onchange="toggle(\''+p+'\')"><option value="dhcp">Automatic (DHCP)</option><option value="static">Fixed (static)</option><option value="off">Off</option></select>'+
+  '<div class="static" id="'+p+'_static"><div class="row"><div><label>IP address</label><input id="'+p+'_ip" placeholder="192.168.1.50"></div><div><label>Netmask</label><input id="'+p+'_mask" placeholder="255.255.255.0"></div></div>'+
+  '<div class="row"><div><label>Gateway</label><input id="'+p+'_gw" placeholder="192.168.1.1"></div><div><label>DNS servers</label><input id="'+p+'_dns" placeholder="192.168.1.1"></div></div></div>';
 }
 function toggle(p){$(p+'_static').style.display=val(p+'_proto')==='static'?'block':'none'}
-$('wan_block').innerHTML=ipBlock('wan','Mode');
-$('wwan_block').innerHTML=ipBlock('wwan','Mode');
-function fillIp(p,c){$(p+'_proto').value=c.proto||'dhcp';$(p+'_ip').value=c.ip||'';$(p+'_mask').value=c.mask||'';$(p+'_gw').value=c.gw||'';$(p+'_dns').value=c.dns||'';toggle(p)}
-function fmtUp(s){if(s==null)return'';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+'d ':'')+h+'h '+m+'m'}
-function ifRow(name,i,extra){
-  if(!i||!i.up)return '<tr><td>'+name+'</td><td class="mut">down'+(extra||'')+'</td></tr>';
-  return '<tr><td>'+name+'</td><td class="ok">'+esc(i.address||'no address')+(i.mask!=null?'/'+i.mask:'')+'</td></tr>'+
-   '<tr><td></td><td class="mut">'+esc(i.proto)+(i.gateway?', gateway '+esc(i.gateway):'')+(i.dns&&i.dns.length?', DNS '+esc(i.dns.join(' ')):'')+', up '+fmtUp(i.uptime)+'</td></tr>';
-}
+$('wan_block').innerHTML=ipBlock('wan'); $('wwan_block').innerHTML=ipBlock('wwan');
+$('wwan_proto').querySelector('option[value=off]').remove();
+function fillIp(p,c){$(p+'_proto').value=c.proto||'dhcp';if(!$(p+'_proto').value)$(p+'_proto').value='dhcp';$(p+'_ip').value=c.ip||'';$(p+'_mask').value=c.mask||'';$(p+'_gw').value=c.gw||'';$(p+'_dns').value=c.dns||'';toggle(p)}
+function upt(s){if(s==null)return'';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+' d ':'')+(h?h+' h ':'')+m+' min'}
+function ledColour(s){var a=s.airplay,sp=s.spotify,online=(s.wwan&&s.wwan.up&&s.wwan.gateway)||(s.wan&&s.wan.up&&s.wan.gateway);
+  if(s.leds==='off')return '#555'; if(s.apply_pending!=null)return '#eab308'; if(a.playing)return '#16a34a'; if(!online)return '#dc2626';
+  return s.led_idle==='blue'?'#3b82f6':s.led_idle==='green'?'#16a34a':'#555'}
 function render(s){
-  S=s; var w=s.wifi_client, l=w.live, ap=s.ap.live||{}, a=s.airplay, sy=s.system, r='';
-  r+='<tr><td>AirPlay</td><td class="'+(a.running?'ok':'bad')+'">'+(a.running?(a.playing?'playing':'ready'):'stopped')+' as “'+esc(a.name)+'”</td></tr>';
-  var sp=s.spotify; r+='<tr><td>Spotify Connect</td><td class="'+(!sp.enabled?'mut':(sp.running?'ok':'bad'))+'">'+(!sp.enabled?'off':(sp.running?esc(sp.state)+' as “'+esc(sp.name)+'”':'not running'))+' <span class="mut">'+(sp.logged_in?'logged in':'not logged in yet')+'</span></td></tr>';
+  S=s; var w=s.wifi_client,l=w.live,a=s.airplay,sp=s.spotify,sy=s.system;
+  $('led').style.background=ledColour(s);
+  var playing=a.playing, src=playing?(sp.state==='playing'?'Spotify':'AirPlay'):'';
+  $('o-music').innerHTML=playing?'<span class="ok">Playing</span>':'Ready';
+  $('o-music-s').textContent=playing?('via '+src):[(sp.running?'Spotify':''),(a.running?'AirPlay':'')].filter(Boolean).join(' and ')+' waiting';
+  if(!w.enabled){$('o-wifi').innerHTML='<span class="mut">Not set up</span>';$('o-wifi-s').textContent='Open the Wi-Fi tab to connect'}
+  else if(l&&l.associated){$('o-wifi').innerHTML=bars(l.signal)+' '+esc(l.ssid);$('o-wifi-s').textContent=quality(l.signal)+' signal'+(s.wwan.address?', '+s.wwan.address:'')}
+  else{$('o-wifi').innerHTML='<span class="bad">Not connected</span>';$('o-wifi-s').textContent='trying '+(w.ssid||'')}
+  $('o-dev').textContent='Up '+upt(sy.uptime); $('o-dev-s').textContent=Math.round(sy.mem_avail_kb/1024)+' MB memory free'+(sy.time_synced?'':', clock not set');
+  var d='';
+  d+='<tr><td>Spotify Connect</td><td>'+(!sp.enabled?'off':sp.running?'“'+esc(sp.name)+'”, '+esc(sp.state)+(sp.logged_in?'':' (not logged in yet)'):'<span class="bad">not running</span>')+'</td></tr>';
+  d+='<tr><td>AirPlay</td><td>'+(a.running?'“'+esc(a.name)+'”, '+(a.playing?'playing':'ready'):'<span class="bad">stopped</span>')+'</td></tr>';
+  d+='<tr><td>Wi-Fi address</td><td>'+(s.wwan.up?esc(s.wwan.address)+(s.wwan.gateway?' via '+esc(s.wwan.gateway):''):'<span class="mut">none</span>')+'</td></tr>';
+  d+='<tr><td>Wired address</td><td>'+(s.wan.up?esc(s.wan.address):'<span class="mut">'+(s.wired_link?'none':'no cable')+'</span>')+'</td></tr>';
+  d+='<tr><td>Gramofon Wi-Fi</td><td>'+esc(s.ap.ssid)+' <span class="mut">('+(s.ap.live&&s.ap.live.clients||0)+' connected, channel '+(s.ap.live&&s.ap.live.channel||'?')+')</span></td></tr>';
+  d+='<tr><td>Clock</td><td>'+esc(sy.time)+' <span class="'+(sy.time_synced?'mut':'warn')+'">'+(sy.time_synced?'':'not set yet')+'</span></td></tr>';
+  d+='<tr><td>Storage free</td><td>'+esc(sy.flash_free)+'</td></tr>';
+  $('o-details').innerHTML=d;
+  $('w-current').innerHTML=!w.enabled?'Not connected to a home network yet.':(l&&l.associated?'Connected to <b>'+esc(l.ssid)+'</b> '+bars(l.signal)+' '+quality(l.signal)+' signal, channel '+l.channel+(l.bitrate?', '+Math.round(l.bitrate/1000)+' Mbit/s':''):'<span class="bad">Trying to connect to <b>'+esc(w.ssid)+'</b>…</span>');
+  $('wdisc').style.display=w.enabled?'':'none';
+  $('sp-status').innerHTML=!sp.enabled?'Spotify Connect is off.':sp.running?('Ready as <b>'+esc(sp.name)+'</b>'+(sp.logged_in?'':' (no Spotify account linked yet)')):'<span class="bad">Not running</span>';
+  $('ap-status').innerHTML=a.running?('Ready as <b>'+esc(a.name)+'</b>'):'<span class="bad">Stopped</span>';
   $('sp_toggle').textContent=sp.enabled?'Turn off':'Turn on';
-  var wl=!w.enabled?'<span class="mut">not configured</span>':(l&&l.associated?'<span class="ok">connected to '+esc(l.ssid)+'</span> <span class="mut">'+esc(l.bssid)+', channel '+l.channel+', '+l.signal+' dBm, '+(l.bitrate?Math.round(l.bitrate/1000)+' Mbit/s':'')+'</span>':'<span class="bad">not connected</span> <span class="mut">(trying '+esc(w.ssid)+')</span>');
-  r+='<tr><td>Home Wi-Fi</td><td>'+wl+'</td></tr>';
-  r+=ifRow('Wi-Fi address',s.wwan);
-  r+=ifRow('Wired address',s.wan,s.wired_link?'':' (no cable)');
-  r+='<tr><td>Local access point</td><td>'+esc(s.ap.ssid)+' <span class="mut">channel '+(ap.channel||'?')+', '+(ap.clients||0)+' client(s); LAN port '+(s.lan_port_link?'connected':'empty')+'</span></td></tr>';
-  r+='<tr><td>Uptime / load</td><td>'+fmtUp(sy.uptime)+' <span class="mut">load '+esc(sy.load)+'</span></td></tr>';
-  r+='<tr><td>Memory / flash</td><td>'+Math.round(sy.mem_avail_kb/1024)+' MB free of '+Math.round(sy.mem_total_kb/1024)+' MB <span class="mut">flash '+esc(sy.flash_free)+' free</span></td></tr>';
-  r+='<tr><td>Clock</td><td>'+esc(sy.time)+' <span class="'+(sy.time_synced?'mut':'warn')+'">'+(sy.time_synced?'synchronised':'not synchronised')+'</span></td></tr>';
-  $('st').innerHTML=r;
-  $('lanaddr').textContent=s.config.lan.ip||''; $('ntp_last').textContent=s.ntp.last||'never';
+  $('lanaddr').textContent='http://'+(s.config.lan.ip||'')+'/cgi-bin/manage'; $('ntp_last').textContent=s.ntp.last||'never';
   var p=$('pending'); if(s.apply_pending!=null){p.style.display='block';$('left').textContent=s.apply_pending}else p.style.display='none';
-  if(!formFilled){
-    formFilled=true;
-    $('wifi_enabled').checked=w.enabled; $('wifi_ssid').value=w.ssid&&w.ssid!=='default'?w.ssid:''; $('wifi_encryption').value=w.encryption||'psk2';
-    $('keyhint').textContent=w.has_key?'(saved; leave empty to keep)':'';
+  if(!filled){filled=true;
+    $('wifi_ssid').value=w.ssid&&w.ssid!=='default'?w.ssid:''; $('wifi_encryption').value=w.encryption||'psk2';
+    $('keyhint').innerHTML=w.has_key?'<span class="mut">(saved; leave empty to keep)</span>':'';
     fillIp('wan',s.config.wan); var ww=s.config.wwan; if(ww.proto==='off')ww.proto='dhcp'; fillIp('wwan',ww);
     $('ap_ssid').value=s.ap.ssid||''; $('lan_ip').value=s.config.lan.ip||''; $('lan_mask').value=s.config.lan.mask||'';
-    $('ap_name').value=a.name||''; $('sp_name').value=s.spotify.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
-    $('timezone').innerHTML=s.ntp.zones.map(function(z){return '<option>'+esc(z)+'</option>'}).join(''); $('timezone').value=s.ntp.timezone;
-    $('ntp_servers').value=s.ntp.servers||'';
+    $('ap_name').value=a.name||''; $('sp_name').value=sp.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
+    $('timezone').innerHTML=s.ntp.zones.map(function(z){return '<option>'+esc(z)+'</option>'}).join(''); $('timezone').value=s.ntp.timezone; $('ntp_servers').value=s.ntp.servers||'';
   }
 }
 function refresh(){fetch(location.pathname+'?api=status',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json()}).then(render).catch(function(){})}
-var SCAN=[];
 function doScan(){
-  $('scanmsg').textContent='scanning...';
+  $('scanbtn').disabled=true;$('scanbtn').textContent='Scanning…';
   fetch(location.pathname+'?api=scan',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json()}).then(function(list){
-    SCAN=list; $('scanmsg').textContent=list.length+' network(s)';
-    $('ssids').innerHTML=list.map(function(n){return '<option value="'+esc(n.ssid)+'">'}).join('');
-    $('scan').innerHTML=list.map(function(n,i){return '<tr><td><a href="#" onclick="pick('+i+');return false">'+esc(n.ssid)+'</a></td><td class="mut">ch '+n.channel+', '+n.signal+' dBm, '+esc(n.encryption)+'</td></tr>'}).join('');
-  }).catch(function(e){$('scanmsg').textContent='scan failed'});
+    SCAN=list; var n=$('nets'); n.style.display=list.length?'block':'none';
+    n.innerHTML=list.map(function(x,i){return '<div class="net" onclick="pick('+i+')">'+bars(x.signal)+'<span class="n">'+esc(x.ssid)+'</span><span class="m">'+(x.wpa===0?'open':'🔒')+' · ch '+x.channel+'</span></div>'}).join('');
+  }).catch(function(){toast('Scan failed',true)}).then(function(){$('scanbtn').disabled=false;$('scanbtn').textContent='Scan again'});
 }
-function pick(i){var n=SCAN[i];$('wifi_ssid').value=n.ssid;$('wifi_enabled').checked=true;$('wifi_encryption').value=n.wpa===0?'none':(/WPA2/.test(n.encryption)&&!/WPA \//.test(n.encryption)?'psk2':'psk-mixed');$('wifi_key').focus()}
-function channelFor(ssid){var c='';SCAN.forEach(function(n){if(n.ssid===ssid)c=n.channel});return c}
-function applyNetwork(){
-  var o={api:'network',wifi_enabled:$('wifi_enabled').checked?'1':'0',wifi_ssid:val('wifi_ssid'),wifi_encryption:val('wifi_encryption'),wifi_key:val('wifi_key'),wifi_channel:channelFor(val('wifi_ssid'))};
+function pick(i){var x=SCAN[i];$('wifi_ssid').value=x.ssid;$('wifi_encryption').value=x.wpa===0?'none':(/WPA2/.test(x.encryption)&&!/mixed|WPA\/|WPA \//i.test(x.encryption)?'psk2':'psk-mixed');
+  document.querySelectorAll('.net').forEach(function(e,j){e.classList.toggle('sel',j===i)}); if(x.wpa!==0)$('wifi_key').focus()}
+function channelFor(ssid){var c='';SCAN.forEach(function(x){if(x.ssid===ssid)c=x.channel});return c}
+function netFields(enabled){
+  var o={api:'network',wifi_enabled:enabled?'1':'0',wifi_ssid:val('wifi_ssid'),wifi_encryption:val('wifi_encryption'),wifi_key:val('wifi_key'),wifi_channel:channelFor(val('wifi_ssid'))};
   ['wan','wwan'].forEach(function(p){['proto','ip','mask','gw','dns'].forEach(function(k){o[p+'_'+k]=val(p+'_'+k)})});
-  if(o.wifi_enabled==='1'&&!o.wifi_channel&&!confirm('This network was not found in a scan, so the access point channel cannot be matched to it. Apply anyway?'))return;
-  post(o).then(function(j){if(j&&j.ok){$('wifi_key').value='';formFilled=false}});
+  return o;
 }
+function connectWifi(){
+  if(!val('wifi_ssid')){toast('Pick or type a network name',true);return}
+  var o=netFields(true);
+  if(!o.wifi_channel&&!confirm('This network was not seen in the last scan. Connect anyway?'))return;
+  post(o).then(function(j){if(j&&j.ok){$('wifi_key').value='';filled=false}});
+}
+function disconnectWifi(){post(netFields(false)).then(function(j){if(j&&j.ok)filled=false})}
+function applyNetwork(){post(netFields(S&&S.wifi_client.enabled)).then(function(j){if(j&&j.ok)filled=false})}
 function applyLocal(){post({api:'local',ap_ssid:val('ap_ssid'),ap_key:val('ap_key'),lan_ip:val('lan_ip'),lan_mask:val('lan_mask')}).then(function(j){if(j&&j.ok)$('ap_key').value=''})}
+function changePw(){post({api:'password',current:val('pw_cur'),'new':val('pw_new'),again:val('pw_again')}).then(function(j){if(j&&j.ok){['pw_cur','pw_new','pw_again'].forEach(function(id){$(id).value=''})}})}
 refresh(); setInterval(refresh,5000);
 </script>
 </body></html>
