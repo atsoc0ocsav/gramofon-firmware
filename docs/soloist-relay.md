@@ -32,7 +32,7 @@ Gramofon's own librespot receiver was removed after tag `v0.2.0`.
 | `relay/proxmox-create-ct.sh` | Creates the container on Proxmox VE: unprivileged Debian 13, 1 vCPU, 512 MB, 4 GB, network settings copied from a container already on the target subnet |
 | `relay/provision-ct.sh` | Installs PipeWire from `trixie-backports`, snapserver, the fifo and AirPlay sinks, Soloist (downloaded from Spotify's CDN on the container) and the `soloist` user service. Idempotent; re-run it to update Soloist |
 | `relay/files/60-snapcast-fifo.conf` | PipeWire sink `snapcast_fifo` that writes 44.1 kHz S16 stereo into `/var/lib/snapfifo/spotify` |
-| `relay/files/snapserver.conf` | snapserver: that fifo as source `Spotify`, FLAC, 1 s buffer; only TCP 1704 faces the network (JSON-RPC on loopback, web UI off) |
+| `relay/files/snapserver.conf` | snapserver: that fifo as source `Spotify`, FLAC, 3 s buffer (1 s was not enough to ride out stalls on the Gramofon's Wi-Fi; the cost is that play, pause, skip and volume take effect about 3 s later); only TCP 1704 faces the network (JSON-RPC on loopback, web UI off) |
 | `relay/files/50-raop-gramofon.conf` | Fallback: PipeWire RAOP sink pointed at the Gramofon by address (no mDNS discovery across VLANs) |
 | `build/build-snapclient.sh` | Static MIPS snapclient 0.31.0 for the Gramofon (libFLAC, ALSA; patched to drop OpenSSL and the script mixer) |
 | `device/etc/init.d/snapclient` | Runs it on the Gramofon when `gramofon.main.snapcast_server` is set |
