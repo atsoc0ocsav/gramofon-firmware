@@ -4,6 +4,9 @@
 #  - keeps the access point on the home Wi-Fi's channel when that network moves channel
 #  - sets the clock from the network once online
 #  - keeps mDNS bound to whichever uplinks are up
+#  - runs the rescue access point only while there is no home connection (mode "auto"),
+#    or always (mode "on"); the AP is hostapd alone, so stopping it leaves the Wi-Fi
+#    client (wpa_supplicant) connected
 LED=/sys/class/leds/fon2415
 PENDING=/tmp/gramofon-apply-pending
 HOLD=/tmp/gramofon-led-hold
@@ -46,6 +49,36 @@ follow_channel() {
 	fi
 }
 
+iface_up() { # iface_up <netifd interface>: up with an IPv4 address
+	ubus call network.interface.$1 status 2>/dev/null | grep -q '"up": true' &&
+		ubus call network.interface.$1 status 2>/dev/null | grep -q '"address"'
+}
+uplink_ok() {
+	{ wcli_associated && iface_up wwan; } ||
+		{ [ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = 1 ] && iface_up wan; }
+}
+ap_running() { [ -f /var/run/wifi-phy0.pid ] && kill -0 "$(cat /var/run/wifi-phy0.pid)" 2>/dev/null; }
+ap_start() {
+	[ -f /var/run/hostapd-phy0.conf ] || return
+	hostapd -P /var/run/wifi-phy0.pid -B /var/run/hostapd-phy0.conf >/dev/null 2>&1 &&
+		logger -t gramofon "rescue access point on ($1)"
+}
+ap_stop() {
+	kill "$(cat /var/run/wifi-phy0.pid)" 2>/dev/null && logger -t gramofon "rescue access point off ($1)"
+}
+rescue_ap() { # called every 30 s; acts after two equal readings, so a blip does not flap it
+	mode=$(uci -q get gramofon.main.rescue_ap); mode=${mode:-auto}
+	if [ "$mode" = on ] || ! uplink_ok; then want=on; else want=off; fi
+	if [ "$want" = "$rescue_last" ]; then rescue_count=$((rescue_count + 1)); else rescue_count=1; fi
+	rescue_last=$want
+	[ "$rescue_count" -ge 2 ] || [ "$mode" = on ] || return
+	if [ "$want" = on ] && ! ap_running; then
+		ap_start "$([ "$mode" = on ] && echo 'set to always on' || echo 'no home connection')"
+	elif [ "$want" = off ] && ap_running; then
+		ap_stop "home connection is up"
+	fi
+}
+
 sync_clock() { # configured servers first, then the gateway, then the public pool
 	for s in $(uci -q get gramofon.main.ntp) $(gateway) pool.ntp.org; do
 		if ntpdate -s -b -u "$s" >/dev/null 2>&1; then
@@ -56,6 +89,8 @@ sync_clock() { # configured servers first, then the gateway, then the public poo
 }
 
 last=""
+rescue_last=""
+rescue_count=0
 offline_for=0
 tick=0
 next_ntp=0
@@ -90,6 +125,9 @@ while :; do
 			if sync_clock; then next_ntp=$((tick + 10800)); else next_ntp=$((tick + 300)); fi # 6 h / 10 min
 		fi
 		/opt/gramofon/bin/mdns-sync
+		rescue_ap
 	fi
+	# the page asks for an immediate decision after a mode change
+	[ -f /tmp/gramofon-rescue-now ] && rm -f /tmp/gramofon-rescue-now && rescue_count=1 && rescue_ap
 	sleep 2
 done
