@@ -1,0 +1,12 @@
+#!/bin/sh /etc/rc.common
+# Key-only SSH (static dropbear, password auth compiled out). Listens on all
+# interfaces; the firewall's lan zone admits it, wan input stays rejected.
+START=60
+STOP=40
+start() {
+	/usr/sbin/dropbear -s -g -p 22 -P /var/run/dropbear.pid
+}
+stop() {
+	[ -f /var/run/dropbear.pid ] && kill "$(cat /var/run/dropbear.pid)" 2>/dev/null
+	rm -f /var/run/dropbear.pid
+}
