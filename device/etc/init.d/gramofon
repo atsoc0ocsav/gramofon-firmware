@@ -1,0 +1,16 @@
+#!/bin/sh /etc/rc.common
+# Gramofon housekeeping daemon: LED, Wi-Fi channel follow, clock, mDNS uplinks.
+START=96
+STOP=05
+PID=/var/run/gramofond.pid
+
+start() {
+	[ -f "$PID" ] && kill -0 "$(cat $PID)" 2>/dev/null && return 0
+	/opt/gramofon/bin/gramofond </dev/null >/dev/null 2>&1 &
+	echo $! > "$PID"
+}
+
+stop() {
+	[ -f "$PID" ] && kill "$(cat $PID)" 2>/dev/null
+	rm -f "$PID"
+}

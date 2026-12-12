@@ -1,0 +1,43 @@
+#!/bin/sh
+# Gramofon case button (replaces Fon's buttond). Acts on release, by how long it was held:
+#   under 2 s  -> stop what is playing (restart AirPlay, which drops the stream)   purple
+#   3 to 8 s   -> reconnect the network (network reload + Wi-Fi restart)          blue
+#   10 to 20 s -> reboot                                                           red
+# The hold time is measured from this script's own "pressed" stamp, never from the
+# kernel's SEEN counter, and a release with no matching press in the last 30 s is
+# ignored, so spurious events (e.g. at boot) can never trigger an action.
+# Powering on with the button held is the bootloader's own recovery and is untouched.
+STAMP=/tmp/gramofon-button-pressed
+LED=/sys/class/leds/fon2415
+now=$(cut -d. -f1 /proc/uptime)
+
+case "$ACTION" in
+pressed)
+	echo "$now" > $STAMP
+	exit 0 ;;
+released) ;;
+*) exit 0 ;;
+esac
+
+[ -f $STAMP ] || exit 0
+t0=$(cat $STAMP); rm -f $STAMP
+held=$((now - t0))
+[ "$held" -ge 0 ] && [ "$held" -le 30 ] || exit 0
+logger -t gramofon "button $BUTTON held ${held}s"
+
+flash() {
+	touch /tmp/gramofon-led-hold
+	for c in red green blue; do echo none > $LED:$c:status/trigger; echo 0 > $LED:$c:status/brightness; done
+	for c in "$@"; do echo 255 > $LED:$c:status/brightness; done
+}
+
+if [ "$held" -lt 2 ]; then
+	flash red blue
+	/etc/init.d/airplay restart >/dev/null 2>&1 &
+elif [ "$held" -ge 3 ] && [ "$held" -le 8 ]; then
+	flash blue
+	( /etc/init.d/network reload; sleep 2; wifi ) >/dev/null 2>&1 &
+elif [ "$held" -ge 10 ] && [ "$held" -le 20 ]; then
+	flash red
+	( sleep 1; reboot ) >/dev/null 2>&1 &
+fi

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Re-bind mDNS (AirPlay advertisement) when an uplink comes up or goes down.
+case "$INTERFACE" in
+	wan|wwan) /opt/gramofon/bin/mdns-sync >/dev/null 2>&1 & ;;
+esac

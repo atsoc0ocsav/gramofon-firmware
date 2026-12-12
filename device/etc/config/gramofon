@@ -1,0 +1,4 @@
+
+config settings 'main'
+	option leds 'status'
+	option led_idle 'off'

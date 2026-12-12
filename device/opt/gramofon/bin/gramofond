@@ -1,0 +1,92 @@
+#!/bin/sh
+# Gramofon housekeeping daemon (replaces Fon's ledd, anetd and wifid):
+#  - drives the RGB status LED from real state (playing / online / offline / change pending)
+#  - keeps the access point on the home Wi-Fi's channel when that network moves channel
+#  - sets the clock from the network once online
+#  - keeps mDNS bound to whichever uplinks are up
+LED=/sys/class/leds/fon2415
+PENDING=/tmp/gramofon-apply-pending
+HOLD=/tmp/gramofon-led-hold
+NTP_OK=/tmp/gramofon-ntp-ok
+
+led() { # led <red> <green> <blue>, each 0 or 1
+	for c in red green blue; do
+		case $c in red) v=$1;; green) v=$2;; blue) v=$3;; esac
+		echo none > $LED:$c:status/trigger
+		[ "$v" = 1 ] && echo 255 > $LED:$c:status/brightness || echo 0 > $LED:$c:status/brightness
+	done
+}
+
+colour() { # colour <name>
+	case "$1" in
+		off) led 0 0 0;; red) led 1 0 0;; green) led 0 1 0;; blue) led 0 0 1;;
+		yellow) led 1 1 0;; cyan) led 0 1 1;; purple) led 1 0 1;; white) led 1 1 1;;
+	esac
+}
+
+online() { route -n 2>/dev/null | awk '$1=="0.0.0.0"{f=1} END{exit !f}'; }
+playing() { grep -q RUNNING /proc/asound/card0/pcm0p/sub0/status 2>/dev/null; }
+gateway() { route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $2; exit}'; }
+
+wcli_wanted() { [ "$(uci -q get wireless.wcli)" = wifi-iface ] && [ "$(uci -q get wireless.wcli.disabled)" != 1 ]; }
+wcli_associated() { iw dev wcli link 2>/dev/null | grep -q '^Connected'; }
+
+follow_channel() {
+	ssid=$(uci -q get wireless.wcli.ssid)
+	[ -n "$ssid" ] || return
+	# iw prints "freq:" before "SSID:" in each BSS block; 2.4 GHz channel = (freq - 2407) / 5
+	ch=$(iw dev wcli scan 2>/dev/null | awk -v s="$ssid" '
+		/^BSS /{c=""} /freq:/{c=($2-2407)/5}
+		/SSID: /{sub(/^[ \t]*SSID: /,""); if($0==s && c!=""){print c; exit}}')
+	cur=$(uci -q get wireless.radio.channel)
+	if [ -n "$ch" ] && [ "$ch" != "$cur" ]; then
+		logger -t gramofon "home Wi-Fi '$ssid' is on channel $ch (radio was $cur); moving the radio"
+		uci set wireless.radio.channel="$ch"; uci commit wireless
+		wifi >/dev/null 2>&1
+	fi
+}
+
+sync_clock() { # configured servers first, then the gateway, then the public pool
+	for s in $(uci -q get gramofon.main.ntp) $(gateway) pool.ntp.org; do
+		if ntpdate -s -b -u "$s" >/dev/null 2>&1; then
+			echo "$(date '+%Y-%m-%d %H:%M') from $s" > $NTP_OK; logger -t gramofon "clock set from $s"; return 0
+		fi
+	done
+	return 1
+}
+
+last=""
+offline_for=0
+tick=0
+next_ntp=0
+/opt/gramofon/bin/mdns-sync force
+while :; do
+	mode=$(uci -q get gramofon.main.leds); idle=$(uci -q get gramofon.main.led_idle)
+	if [ -f $PENDING ]; then want=yellow
+	elif playing; then want=green
+	elif online; then want=${idle:-off}
+	else want=red
+	fi
+	[ "$mode" = off ] && want=off
+	if [ -f $HOLD ]; then
+		# the button handler owns the LED for a moment; repaint afterwards
+		[ $(( $(date +%s) - $(date -r $HOLD +%s 2>/dev/null || echo 0) )) -ge 2 ] && rm -f $HOLD && last=""
+	elif [ "$want" != "$last" ]; then
+		colour "$want"; last=$want
+	fi
+
+	tick=$((tick + 1))
+	if [ $((tick % 15)) -eq 0 ] && [ ! -f $PENDING ]; then # every 30 s
+		if wcli_wanted && ! wcli_associated; then
+			offline_for=$((offline_for + 30))
+			[ $offline_for -ge 120 ] && [ $((offline_for % 300)) -lt 30 ] && follow_channel
+		else
+			offline_for=0
+		fi
+		if online && [ "$tick" -ge "$next_ntp" ]; then
+			if sync_clock; then next_ntp=$((tick + 10800)); else next_ntp=$((tick + 300)); fi # 6 h / 10 min
+		fi
+		/opt/gramofon/bin/mdns-sync
+	fi
+	sleep 2
+done
