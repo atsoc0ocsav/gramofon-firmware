@@ -43,8 +43,10 @@ reflector you use supports filtering, limit it to these service types.
 | `GRAMOFON` to router | UDP | 53, 123 | DNS and time (the Gramofon tries its gateway for NTP first) |
 | `ADMIN` to `GRAMOFON` | TCP | 80, 22 | management page and SSH; keep these to your own hosts |
 
-Not needed: AirPlay 2 ports (this is an AirPlay 1 receiver; iPhones fall back to AirPlay 1
-on their own), and `GRAMOFON` to `PHONES` over TCP (DACP remote control, unused here).
+Not needed: SSDP (UDP 1900; UPnP/DLNA discovery, which neither AirPlay nor librespot's
+Spotify Connect uses, and the Gramofon runs no UPnP service), AirPlay 2 ports (this is an
+AirPlay 1 receiver; iPhones fall back to AirPlay 1 on their own), and `GRAMOFON` to `PHONES`
+over TCP (DACP remote control, unused here).
 
 Spotify Connect needs the LAN path only to find the speaker and hand it the login. After
 that, the app and the Gramofon talk through Spotify's servers. Once the Gramofon has logged
