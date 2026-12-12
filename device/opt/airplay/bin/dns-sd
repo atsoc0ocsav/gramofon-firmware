@@ -1,0 +1,25 @@
+#!/bin/sh
+# dns-sd shim for shairport-sync's "external-dns-sd" mDNS backend.
+# The stock /usr/bin/dns-sd cannot work here: its libdns_sd.so symlink points into
+# Fon's build tree, and the stock mDNSResponder runs in static-file mode (-f) with no
+# client socket. So this shim turns `dns-sd -R <name> <type> <domain> <port> <txt>...`
+# into mDNSResponder uci services (private = br-lan, wan = home Wi-Fi client) and
+# restarts the responder, then stays alive like the real dns-sd would.
+[ "$1" = "-R" ] || exit 1
+shift
+NAME=$1 TYPE=$2 DOMAIN=$3 PORT=$4
+shift 4
+for zone in private wan; do
+	sec=airplay_$zone
+	uci -q delete mDNSResponder.$sec
+	uci set mDNSResponder.$sec=$zone-service
+	uci set mDNSResponder.$sec.name="$NAME"
+	uci set mDNSResponder.$sec.type="$TYPE."
+	uci set mDNSResponder.$sec.domain="$DOMAIN"
+	uci set mDNSResponder.$sec.port="$PORT"
+	for txt in "$@"; do uci add_list mDNSResponder.$sec.txt="$txt"; done
+done
+uci commit mDNSResponder
+/etc/init.d/mDNSResponder restart >/dev/null 2>&1
+trap 'exit 0' TERM INT
+while :; do sleep 3600 & wait $!; done

@@ -1,0 +1,39 @@
+#!/bin/sh /etc/rc.common
+# AirPlay 1 receiver: static shairport-sync from /opt/airplay, ALSA hw:0,0, mDNS via the
+# dns-sd shim. shairport-sync exits on some stream errors, so a loop respawns it.
+START=95
+STOP=10
+BIN=/opt/airplay/bin/shairport-sync
+CONF=/opt/airplay/etc/shairport-sync.conf
+LOOPPID=/var/run/airplay-loop.pid
+
+start() {
+	[ -x "$BIN" ] || return 1
+	[ -f "$LOOPPID" ] && kill -0 "$(cat $LOOPPID)" 2>/dev/null && return 0
+	export ALSA_CONFIG_DIR=/opt/airplay/share/alsa
+	# /opt/airplay/bin first: its dns-sd shim registers the service with the stock mDNSResponder
+	export PATH=/opt/airplay/bin:$PATH
+	(
+		trap 'exit 0' TERM
+		while :; do
+			# shairport-sync logs to stderr; hand it to syslog for logread and the web page
+			"$BIN" -c "$CONF" 2>&1 | logger -t shairport-sync
+			logger -t airplay "shairport-sync exited; restarting in 3 s"
+			sleep 3
+		done
+	) </dev/null >/dev/null 2>&1 &
+	echo $! > "$LOOPPID"
+}
+
+stop() {
+	[ -f "$LOOPPID" ] && kill "$(cat $LOOPPID)" 2>/dev/null
+	rm -f "$LOOPPID"
+	killall shairport-sync 2>/dev/null
+	sleep 1
+	killall -9 shairport-sync 2>/dev/null
+	# the shim exits on TERM; only kill the copy shairport-sync started from /opt/airplay
+	for p in $(pidof dns-sd 2>/dev/null); do
+		grep -q /opt/airplay/bin/dns-sd /proc/$p/cmdline 2>/dev/null && kill "$p"
+	done
+	return 0
+}
