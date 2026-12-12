@@ -27,7 +27,7 @@ yet confirmed.
 | --- | --- | --- |
 | AirPlay 1 receiver | shairport-sync 5.8.2 | ALSA `hw:0,0` (the PCM only takes S32), software volume, FFmpeg 9.1 reduced to the `alac` and `pcm_s16be` decoders, mbedtls 3.6.8, alsa-lib 1.2.16.1 |
 | SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
-| Management page | Lua CGI on the stock uhttpd | status, home Wi-Fi client, DHCP/static/off per uplink, rescue access point, AirPlay name, LED mode, clock (NTP and time zone), reboot |
+| Management page | Lua CGI on the stock uhttpd | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (Spotify and AirPlay names, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
 | Spotify Connect | librespot 0.8.0 + `spotplay` | librespot runs with `--passthrough` and the pipe backend, so it never decodes; `spotplay` (`player/spotplay.c`) decodes with Tremor (fixed point, the CPU has no FPU) and plays on ALSA. librespot is 6.9 MB, so both are stored xz-compressed in flash and unpacked to `/tmp` at start (UPX stubs need `memfd_create`, which Linux 3.3 lacks). Patched for the old kernel: IPv4 fallback for the discovery server, `SO_REUSEPORT` optional in libmdns (`patches/`). Login comes from the Spotify app over zeroconf and is cached in `/etc/spotify` |
 | `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks |
 | `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
@@ -124,9 +124,17 @@ command and prints the reply.
 
 ## Traps worth knowing
 
-- **Fon's `ideafixd` holds `/dev/watchdog`** and stops feeding it when Fon's other daemons
-  disappear: disabling them without replacing `ideafixd` gives a silent reset loop. The stock
-  `/etc/init.d/watchdog` cannot take over (`/sbin/watchdog` is missing, BusyBox has no applet).
+- **Fon's `ideafixd` is its procd stand-in and holds `/dev/watchdog`.** It stops feeding the
+  watchdog when Fon's other daemons disappear, so disabling them without replacing it gives a
+  silent reset loop. It also launches the services whose init scripts use `procd_*`
+  (uhttpd, rpcd, dnsmasqhelper, mdnshelper): with it gone they no longer start, so
+  `/etc/init.d/web` runs uhttpd and rpcd itself. The stock `/etc/init.d/watchdog` cannot take
+  over the watchdog (`/sbin/watchdog` is missing, BusyBox has no applet).
+- `busybox ps` truncates command lines; read `/proc/<pid>/cmdline` before copying a daemon's
+  arguments (uhttpd's listen address was cut off).
+- `uhttpd -m` hashes with an empty salt; `mkhash` (`player/mkhash.c`) makes a salted MD5-crypt
+  from stdin. uhttpd only reads `/etc/httpd.conf` at start, and kills a CGI's children when
+  the response ends, so the page restarts it through `start-stop-daemon -b`.
 - `/usr/lib/libdns_sd.so` points into Fon's build tree, and mDNSResponder runs in
   static-file mode with no client socket; services are uci `*-service` sections.
 - Unused Wi-Fi sections have the type `wifi-iface-off`; the client section becomes
