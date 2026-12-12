@@ -143,11 +143,21 @@ command and prints the reply.
   client's channel (one radio).
 - shairport-sync exits on some stream errors, so its init script respawns it.
 
+## Networks
+
+To run the Gramofon on a different VLAN or subnet from the phones (an IoT network, for
+example), see [docs/networking.md](docs/networking.md): the mDNS repeater, the ports in each
+direction and an OPNsense walk-through.
+
 ## Roadmap
 
 - Confirm Spotify Connect end to end from a phone, and volume control through librespot's
   `--onevent` hook (the passthrough decoder cannot apply volume itself, so `spotplay` reads it
   from `/tmp/spotify-volume`).
+- **Slim read-only image**: rebuild the squashfs without Fon's unused stack (Python 2.7,
+  GStreamer, GLib, libxml2, mopidy, the old web UI, hotspot), keeping the stock kernel, to
+  free several MB for the writable overlay (about 0.8 MB free now). Needs a reflash of the
+  firmware partition; keep a full flash backup and serial access ready.
 - **Current kernel**: a full OpenWrt port needs a device tree and a port of the
   `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
 
