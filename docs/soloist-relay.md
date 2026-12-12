@@ -56,6 +56,14 @@ Gramofon's own librespot receiver was removed after tag `v0.2.0`.
    uses local discovery (mDNS plus an HTTP call from the phone to the container), so the phone
    must be able to reach it, see below.
 
+## Stream quality
+
+`tools/stream-metrics.sh [seconds]` samples both ends while something plays and prints: the
+stream format and codec; the client's offset from the exact play time (median, 95th
+percentile, maximum), soft corrections in ppm, hard syncs (each is a short audible skip) and
+ALSA underruns; snapclient's CPU and the Gramofon's Wi-Fi retry rate; and the TCP bitrate, RTT
+and retransmissions seen by snapserver. Pass the relay's ssh options in `RELAY_SSH_OPTS`.
+
 ## Why not AirPlay
 
 Measured on 2026-12-12 with PipeWire 1.6.9's RAOP sink feeding shairport-sync 5.8.2:
