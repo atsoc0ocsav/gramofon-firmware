@@ -18,8 +18,10 @@ start() {
 		while :; do
 			# "default" is ALSA's plug device on card 0, which converts the S16 stream to the S32
 			# the ath79-i2s PCM needs; snapclient only accepts names from its own --list
+			# snapstats keeps /tmp/snapcast-stats (shown on the page) and passes the rest to syslog
 			"$BIN" --host "$SERVER" --port 1704 --soundcard default --hostID gramofon \
-				--logsink stderr --logfilter '*:notice' </dev/null 2>&1 | logger -t snapclient
+				--logsink stderr --logfilter '*:info,Stats:debug' </dev/null 2>&1 |
+				awk -f /opt/snapcast/bin/snapstats | logger -t snapclient
 			logger -t snapclient "snapclient exited; restarting in 5 s"
 			sleep 5 </dev/null >/dev/null 2>&1
 		done

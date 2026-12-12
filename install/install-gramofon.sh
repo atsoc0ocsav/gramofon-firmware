@@ -6,7 +6,7 @@ cp -R opt/gramofon /opt/
 cp etc/init.d/gramofon etc/init.d/wdfeed etc/init.d/web /etc/init.d/
 # Snapcast client (only runs once gramofon.main.snapcast_server is set)
 if [ -x opt/snapcast/bin/snapclient ]; then
-	mkdir -p /opt/snapcast/bin && cp opt/snapcast/bin/snapclient /opt/snapcast/bin/
+	mkdir -p /opt/snapcast/bin && cp opt/snapcast/bin/snapclient opt/snapcast/bin/snapstats /opt/snapcast/bin/
 	cp etc/init.d/snapclient /etc/init.d/ && chmod 755 /etc/init.d/snapclient && /etc/init.d/snapclient enable
 fi
 mkdir -p /etc/hotplug.d/button /etc/hotplug.d/iface
