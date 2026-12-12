@@ -22,8 +22,8 @@ start() {
 			"$BIN" --host "$SERVER" --port 1704 --soundcard default --hostID gramofon \
 				--logsink stderr --logfilter '*:info,Stats:debug' </dev/null 2>&1 |
 				awk -f /opt/snapcast/bin/snapstats | logger -t snapclient
-			logger -t snapclient "snapclient exited; restarting in 5 s"
-			sleep 5 </dev/null >/dev/null 2>&1
+			logger -t snapclient "snapclient exited; restarting in 2 s"
+			sleep 2 </dev/null >/dev/null 2>&1
 		done
 	) </dev/null >/dev/null 2>&1 &
 	echo $! > "$LOOPPID"

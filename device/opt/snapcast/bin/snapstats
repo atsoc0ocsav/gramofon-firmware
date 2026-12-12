@@ -10,6 +10,9 @@
 #   xrun_total    ALSA underruns
 #   rx_kbps       Wi-Fi receive rate while playing (almost all of it is the stream)
 #   starved_total frames the player asked for but the stream did not have ("Not enough frames")
+#   recoveries    times snapclient was restarted because it was stuck in an ALSA reopen loop
+#                 (more than LOOP_LINES "Failed to get chunk"/"Closing ALSA" lines within 5 s
+#                 while connected; seen 2026-12-12: crackle and a blue LED until the next pause)
 #   connected / server / codec / format / last_chunk / updated
 # Every other line is also kept in /tmp/snapcast-events.log (about the last 400 lines), and lines
 # that repeat in bursts (ALSA reopen loops) reach syslog at most once per message every 10 s, so
@@ -18,8 +21,11 @@
 # times in units of 0.1 ms.
 BEGIN {
 	WINDOW = 60; OUT = "/tmp/snapcast-stats"; EV = "/tmp/snapcast-events.log"; ev_lines = 0; starved_total = 0
+	recoveries = 0; loop_n = 0; loop_t = 0; LOOP_LINES = 25
+	# by executable path: "pidof/killall snapclient" also match the init script's respawn loop
+	if (KILLCMD == "") KILLCMD = "for p in /proc/[0-9]*; do [ \"$(readlink $p/exe)\" = /opt/snapcast/bin/snapclient ] && kill ${p#/proc/}; done"
 	n = 0; head = 0; samples = 0; hard_total = 0; xrun_total = 0; connected = 0
-	hard_n = 0; hard_i = 0; last_rx = -1; session_start = 0; last_rx_t = 0; rx_kbps = 0; last_chunk = 0
+	hard_n = 0; hard_i = 0; last_rx = -1; session_start = 0; recovery_last = 0; last_rx_t = 0; rx_kbps = 0; last_chunk = 0
 	write_summary()
 }
 function rxbytes(   line, f, v) {
@@ -43,7 +49,7 @@ function write_summary(   i, j, k, cnt, a, tmp, med, p95, mx, corr, now, h10) {
 	if (now - last_chunk > 10) rx_kbps = 0
 	printf "updated=%d\nlast_chunk=%d\nconnected=%d\nserver=%s\ncodec=%s\nformat=%s\nsamples=%d\n", now, last_chunk, connected, server, codec, format, cnt > OUT
 	printf "off_med_ms=%.1f\noff_p95_ms=%.1f\noff_max_ms=%.1f\n", med / 10, p95 / 10, mx / 10 > OUT
-	printf "corr_ppm=%.0f\ndac_ms=%s\nhard_10min=%d\nhard_total=%d\nhard_last=%d\nxrun_total=%d\nstarved_total=%d\nrx_kbps=%.0f\n", cnt ? 1e6 * corr / (44100 * cnt) : 0, dac, h10, hard_total, hard_last, xrun_total, starved_total, rx_kbps > OUT
+	printf "corr_ppm=%.0f\ndac_ms=%s\nhard_10min=%d\nhard_total=%d\nhard_last=%d\nxrun_total=%d\nstarved_total=%d\nrecoveries=%d\nrecovery_last=%d\nrx_kbps=%.0f\n", cnt ? 1e6 * corr / (44100 * cnt) : 0, dac, h10, hard_total, hard_last, xrun_total, starved_total, recoveries, recovery_last, rx_kbps > OUT
 	close(OUT)
 }
 /\(Stats\) Chunk:/ {
@@ -72,6 +78,16 @@ function write_summary(   i, j, k, cnt, a, tmp, med, p95, mx, corr, now, h10) {
 }
 /XRUN/ { xrun_total++ }
 /Not enough frames available/ { starved_total++ }
+/Failed to get chunk|Closing ALSA/ {
+	now = systime()
+	if (now - loop_t > 5) { loop_t = now; loop_n = 0 }
+	if (++loop_n > LOOP_LINES && connected) {
+		recoveries++; recovery_last = now; loop_n = 0
+		print "snapstats: snapclient stuck in an ALSA reopen loop; restarting it (recovery " recoveries ")"; fflush()
+		write_summary()
+		system(KILLCMD)
+	}
+}
 /No chunk received/ { n = 0; head = 0; write_summary() }
 {
 	# event log (ring of two files, ~400 lines)
