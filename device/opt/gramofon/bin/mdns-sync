@@ -11,9 +11,24 @@ for n in wwan wan; do
 	[ "$up" = "1" ] && [ -n "$dev" ] && devs="$devs $dev"
 done
 devs=$(echo $devs)
+# the stock init script only starts a responder for interfaces listed in this section;
+# recreate it if it has gone missing (it vanished once on 2026-12-12, cause unknown)
+# The init script reads these with config_list_foreach, so they must be uci *lists*
+# (add_list); a plain `uci set` turns them into options and silently disables the responder.
+if [ "$(uci -q get mDNSResponder.interfaces)" != interfaces ]; then
+	uci set mDNSResponder.interfaces=interfaces
+	logger -t gramofon "mDNS: recreated the missing interfaces section"
+	set -- force
+fi
+if ! grep -q "list private 'br-lan'" /etc/config/mDNSResponder; then
+	uci -q delete mDNSResponder.interfaces.private
+	uci add_list mDNSResponder.interfaces.private=br-lan
+	set -- force
+fi
 cur=$(uci -q get mDNSResponder.interfaces.wan)
 if [ "$devs" != "$cur" ] || [ "$1" = "force" ]; then
-	if [ -n "$devs" ]; then uci set mDNSResponder.interfaces.wan="$devs"; else uci -q delete mDNSResponder.interfaces.wan; fi
+	uci -q delete mDNSResponder.interfaces.wan
+	for d in $devs; do uci add_list mDNSResponder.interfaces.wan="$d"; done
 	uci commit mDNSResponder
 	/etc/init.d/mDNSResponder restart >/dev/null 2>&1
 	logger -t gramofon "mDNS uplinks: ${devs:-none}"
