@@ -6,6 +6,7 @@ build/*.asc
 device/opt/airplay/bin/shairport-sync
 device/opt/airplay/share/alsa/
 device/opt/airplay/share/tone.wav
+device/opt/snapcast/bin/snapclient
 
 # Flash dumps and board backups: they hold this unit's Wi-Fi keys, SSH host keys,
 # web password hash and Fon per-device credentials. Never commit them.

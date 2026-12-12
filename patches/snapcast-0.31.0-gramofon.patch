@@ -1,0 +1,56 @@
+diff -ru -x b snapcast-0.31.0/CMakeLists.txt ../snapcast-0.31.0/CMakeLists.txt
+--- a/CMakeLists.txt	2025-01-23 10:05:12
++++ b/CMakeLists.txt	2026-12-12 14:31:37
+@@ -177,7 +177,9 @@
+ 
+ find_package(Threads REQUIRED)
+ 
+-find_package(OpenSSL REQUIRED)
++if(BUILD_SERVER)
++  find_package(OpenSSL REQUIRED)
++endif()
+ 
+ include(CMakePushCheckState)
+ include(CheckIncludeFileCXX)
+diff -ru -x b snapcast-0.31.0/client/player/player.hpp ../snapcast-0.31.0/client/player/player.hpp
+--- a/client/player/player.hpp	2025-01-23 10:05:12
++++ b/client/player/player.hpp	2026-12-12 14:34:08
+@@ -33,7 +33,9 @@
+ #include <thread>
+ 
+ 
+-#if !defined(WINDOWS)
++// NO_VOLUME_SCRIPT: Boost >= 1.88 made Boost.Process v2 the default, and v1 needs the compiled
++// Boost.Filesystem; builds without the script mixer avoid both.
++#if !defined(WINDOWS) && !defined(NO_VOLUME_SCRIPT)
+ #define SUPPORTS_VOLUME_SCRIPT
+ #endif
+ 
+diff -ru -x b snapcast-0.31.0/common/CMakeLists.txt ../snapcast-0.31.0/common/CMakeLists.txt
+--- a/common/CMakeLists.txt	2025-01-23 10:05:12
++++ b/common/CMakeLists.txt	2026-12-12 14:31:37
+@@ -1,11 +1,14 @@
+-set(SOURCES resampler.cpp sample_format.cpp jwt.cpp base64.cpp
++set(SOURCES resampler.cpp sample_format.cpp base64.cpp
+             utils/string_utils.cpp)
+ 
+ if(NOT WIN32 AND NOT ANDROID)
+   list(APPEND SOURCES daemon.cpp)
+ endif()
+ 
+-include_directories(${OPENSSL_INCLUDE_DIR})
++if(BUILD_SERVER)
++  list(APPEND SOURCES jwt.cpp)
++  include_directories(${OPENSSL_INCLUDE_DIR})
++endif()
+ 
+ if(SOXR_FOUND)
+   include_directories(${SOXR_INCLUDE_DIRS})
+@@ -19,4 +22,6 @@
+   target_link_libraries(common ${SOXR_LIBRARIES})
+ endif()
+ 
+-target_link_libraries(common OpenSSL::Crypto OpenSSL::SSL)
++if(BUILD_SERVER)
++  target_link_libraries(common OpenSSL::Crypto OpenSSL::SSL)
++endif()
