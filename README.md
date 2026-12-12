@@ -152,8 +152,8 @@ command and prints the reply.
   client's channel (one radio).
 - shairport-sync exits on some stream errors, so its init script respawns it.
 - **Every DHCP renewal deleted the kernel's default route** while netifd kept listing it, so the
-  Gramofon lost everything beyond its own subnet at each renewal (every 10 min with the home
-  IoT lease); a Snapcast stream then stalled and the client fell into an ALSA reopen loop
+  Gramofon lost everything beyond its own subnet at each renewal (every 30 min on the home
+  IoT network); a Snapcast stream then stalled and the client fell into an ALSA reopen loop
   (crackle, blue LED). `/lib/netifd/dhcp.script` now drops renewals that change nothing;
   `gramofond` still re-adds a missing route within 2 s as a safety net.
 - Fon's `rc.common` `restart()` runs `trap '' TERM` before `start`, so a daemon started by a

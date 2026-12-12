@@ -187,7 +187,8 @@ end
 local function snapcast_status(c, up)
 	local r = { server = c:get("gramofon", "main", "snapcast_server") }
 	r.enabled = (r.server or "") ~= ""
-	local pid = cmd("pidof snapclient")
+	-- by executable path: pidof also matches the init script's respawn loop (its argv names the script)
+	local pid = cmd("for p in /proc/[0-9]*; do [ \"$(readlink $p/exe)\" = /opt/snapcast/bin/snapclient ] && echo ${p#/proc/}; done")
 	r.running = pid ~= ""
 	local st = {}
 	for k, v in (readfile("/tmp/snapcast-stats") or ""):gmatch("([%w_]+)=([^\n]*)") do st[k] = tonumber(v) or v end

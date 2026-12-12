@@ -219,8 +219,9 @@ function render(s){
     }
     rows.push(['Hard syncs','last 10 min: '+q(x.hard_10min,0,2)+', since start: '+esc(x.hard_total)+(x.hard_total?' (last '+ago(x.hard_last)+')':'')]);
     rows.push(['Underruns',q(x.xrun_total,0,0)]);
+    rows.push(['Automatic recoveries',q(x.recoveries,0,0)+(x.recoveries?' (last '+ago(x.recovery_last)+')':'')]);
     rows.push(['Client CPU',sc.cpu_pct!=null?sc.cpu_pct+' %':'–']);
-    rows.push(['Wi-Fi retries',sc.wifi_retry_pct!=null?q(sc.wifi_retry_pct,10,25)+' % of frames sent':'–']);
+    rows.push(['Wi-Fi retries (uplink)',sc.wifi_retry_pct!=null?q(sc.wifi_retry_pct,20,40)+' % of frames sent, since connecting':'–']);
   }
   $('sc-table').innerHTML=rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('');
   $('rescue-status').innerHTML=s.ap.running?'<span class="ok">Broadcasting</span> as <b>'+esc(s.ap.ssid)+'</b>, '+(s.ap.live&&s.ap.live.clients||0)+' device(s) connected':'Not broadcasting'+(s.ap.mode==='auto'?' (the home connection is up; it comes back within about a minute if that drops)':'');
