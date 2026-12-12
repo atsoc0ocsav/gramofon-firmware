@@ -4,6 +4,8 @@
 set -e
 cp -R opt/gramofon /opt/
 cp etc/init.d/gramofon etc/init.d/wdfeed etc/init.d/web /etc/init.d/
+# DHCP client script that does not pass unchanged renewals on to netifd (see the script)
+cp lib/netifd/dhcp.script /lib/netifd/dhcp.script && chmod 755 /lib/netifd/dhcp.script
 # Snapcast client (only runs once gramofon.main.snapcast_server is set)
 if [ -x opt/snapcast/bin/snapclient ]; then
 	mkdir -p /opt/snapcast/bin && cp opt/snapcast/bin/snapclient opt/snapcast/bin/snapstats /opt/snapcast/bin/
