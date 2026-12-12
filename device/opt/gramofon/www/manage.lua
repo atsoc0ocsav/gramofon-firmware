@@ -183,6 +183,31 @@ local function airplay_status()
 	}
 end
 
+-- Snapcast client: /tmp/snapcast-stats is kept by /opt/snapcast/bin/snapstats from snapclient's log
+local function snapcast_status(c, up)
+	local r = { server = c:get("gramofon", "main", "snapcast_server") }
+	r.enabled = (r.server or "") ~= ""
+	local pid = cmd("pidof snapclient")
+	r.running = pid ~= ""
+	local st = {}
+	for k, v in (readfile("/tmp/snapcast-stats") or ""):gmatch("([%w_]+)=([^\n]*)") do st[k] = tonumber(v) or v end
+	r.stats = st
+	-- the stats file is rewritten every 5 s while playing
+	r.playing = r.running and type(st.last_chunk) == "number" and os.time() - st.last_chunk <= 8
+	local p = pid:match("^(%d+)")
+	if p then -- average CPU since the process started (clock ticks are 1/100 s)
+		local f = {}
+		for x in (readfile("/proc/" .. p .. "/stat") or ""):gsub("^.-%) ", ""):gmatch("%S+") do f[#f + 1] = x end
+		local ticks = (tonumber(f[12]) or 0) + (tonumber(f[13]) or 0)
+		local age = up - (tonumber(f[20]) or 0) / 100
+		if age > 0 then r.cpu_pct = math.floor(1000 * ticks / 100 / age + 0.5) / 10 end
+	end
+	local sd = cmd("iw dev wcli station dump 2>/dev/null")
+	local txp, txr = tonumber(sd:match("tx packets:%s*(%d+)")), tonumber(sd:match("tx retries:%s*(%d+)"))
+	if txp and txp > 0 and txr then r.wifi_retry_pct = math.floor(1000 * txr / txp + 0.5) / 10 end
+	return r
+end
+
 local function status()
 	local c = uci.cursor()
 	local conn = ubus_ok and ubus.connect() or nil
@@ -198,6 +223,7 @@ local function status()
 			time_synced = exists(NTP_OK),
 		},
 		airplay = airplay_status(),
+		snapcast = snapcast_status(c, tonumber((readfile("/proc/uptime") or "0"):match("^([%d.]+)")) or 0),
 		audio = (function()
 			local lvl = tonumber(cmd("amixer cget numid=1 2>/dev/null | sed -n 's/.*: values=\\([0-9]*\\).*/\\1/p'"))
 			return { output_level = lvl, output_max = 15 }

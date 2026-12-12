@@ -71,10 +71,15 @@ table.kv td:first-child{color:var(--mut);width:42%}
 <div style="display:flex;align-items:center;gap:12px"><input type="range" id="lvl" min="0" max="15" step="1" style="flex:1;padding:0"><b id="lvl-v" style="min-width:3.5em;text-align:right">–</b></div>
 <div class="btns"><button class="b p" onclick="post({api:'output_level',level:val('lvl')})">Set level</button></div></div>
 <div class="card"><h2>AirPlay</h2>
-<p class="hint">On an iPhone, iPad or Mac, open the AirPlay menu and choose the Gramofon. Spotify reaches it the same way, through a Spotify Connect receiver on another machine that sends its audio here over AirPlay (see <code>docs/soloist-relay.md</code> in the project).</p>
+<p class="hint">On an iPhone, iPad or Mac, open the AirPlay menu and choose the Gramofon.</p>
 <div id="ap-status" class="mut"></div>
 <label for="ap_name">Name shown in AirPlay</label><input id="ap_name" maxlength="32">
 <div class="btns"><button class="b p" onclick="post({api:'airplay_name',name:val('ap_name')})">Save name</button><button class="b" onclick="post({api:'airplay_restart'})">Restart</button><button class="b" onclick="post({api:'airplay_stop'})">Stop</button></div>
+</div>
+<div class="card"><h2>Spotify relay (Snapcast)</h2>
+<p class="hint">Spotify plays through a Spotify Connect receiver on another machine (<code>docs/soloist-relay.md</code> in the project), which sends it here as a lossless stream. Figures cover the last minute of playback; hard syncs are short audible skips.</p>
+<div id="sc-status" class="mut"></div>
+<table class="kv" id="sc-table" style="margin-top:8px"></table>
 </div>
 <div class="card"><h2>Test the speakers</h2><p class="hint">Plays a quiet 3-second tone. It interrupts anything playing.</p>
 <div class="btns"><button class="b" onclick="post({api:'tone'})">Play test tone</button></div></div>
@@ -180,7 +185,7 @@ function render(s){
   $('led').style.background=ledColour(s);
   var playing=a.playing;
   $('o-music').innerHTML=playing?'<span class="ok">Playing</span>':'Ready';
-  $('o-music-s').textContent=playing?'via AirPlay':(a.running?'AirPlay waiting':'AirPlay stopped');
+  $('o-music-s').textContent=playing?(s.snapcast&&s.snapcast.playing?'via the Spotify relay':'via AirPlay'):(a.running?'AirPlay waiting':'AirPlay stopped');
   if(!w.enabled){$('o-wifi').innerHTML='<span class="mut">Not set up</span>';$('o-wifi-s').textContent='Open the Network tab to connect'}
   else if(l&&l.associated){$('o-wifi').innerHTML=bars(l.signal)+' '+esc(l.ssid);$('o-wifi-s').textContent=quality(l.signal)+' signal'+(s.wwan.address?', '+s.wwan.address:'')}
   else{$('o-wifi').innerHTML='<span class="bad">Not connected</span>';$('o-wifi-s').textContent='trying '+(w.ssid||'')}
@@ -196,10 +201,28 @@ function render(s){
   $('w-current').innerHTML=!w.enabled?'Not connected to a home network yet.':(l&&l.associated?'Connected to <b>'+esc(l.ssid)+'</b> '+bars(l.signal)+' '+quality(l.signal)+' signal, channel '+l.channel+(l.bitrate?', '+Math.round(l.bitrate/1000)+' Mbit/s':''):'<span class="bad">Trying to connect to <b>'+esc(w.ssid)+'</b>…</span>');
   $('wdisc').style.display=w.enabled?'':'none';
   var au=s.audio||{};
-  if(a.playing){$('np').innerHTML='<span class="ok">Playing</span> (AirPlay)'}
+  if(a.playing){$('np').innerHTML='<span class="ok">Playing</span> ('+(s.snapcast&&s.snapcast.playing?'Spotify relay':'AirPlay')+')'}
   else{$('np').textContent='Nothing playing'}
   if(!lvlTouched&&au.output_level!=null){$('lvl').value=au.output_level;$('lvl-v').textContent=au.output_level+' / 15'}
   $('ap-status').innerHTML=a.running?('Ready as <b>'+esc(a.name)+'</b>'):'<span class="bad">Stopped</span>';
+  var sc=s.snapcast||{},x=sc.stats||{},ago=function(t){if(!t)return'never';var d=Math.floor(Date.now()/1000)-t;return d<60?d+' s ago':d<3600?Math.floor(d/60)+' min ago':Math.floor(d/3600)+' h ago'};
+  $('sc-status').innerHTML=!sc.enabled?'Not configured.':!sc.running?'<span class="bad">Client not running</span>':sc.playing?('<span class="ok">Playing</span> from <b>'+esc(sc.server)+'</b>'):(x.connected?'Connected to <b>'+esc(sc.server)+'</b>, idle':'<span class="warn">Not connected to '+esc(sc.server)+'</span>');
+  var q=function(v,good,ok){return v==null||v===''?'–':'<span class="'+(v<=good?'ok':v<=ok?'warn':'bad')+'">'+v+'</span>'};
+  var rows=[];
+  if(sc.enabled){
+    rows.push(['Format',x.codec?esc(x.codec.toUpperCase()+' '+String(x.format||'').replace(/:/g,' / ')):'–']);
+    if(sc.playing){
+      rows.push(['Timing offset','median '+q(x.off_med_ms,1,5)+' ms, 95% within '+q(x.off_p95_ms,2,10)+' ms, max '+q(x.off_max_ms,5,20)+' ms']);
+      rows.push(['Speed correction',q(x.corr_ppm,100,500)+' ppm']);
+      rows.push(['Sound card buffer',esc(x.dac_ms)+' ms']);
+      rows.push(['Wi-Fi receive rate',esc(x.rx_kbps)+' kbit/s']);
+    }
+    rows.push(['Hard syncs','last 10 min: '+q(x.hard_10min,0,2)+', since start: '+esc(x.hard_total)+(x.hard_total?' (last '+ago(x.hard_last)+')':'')]);
+    rows.push(['Underruns',q(x.xrun_total,0,0)]);
+    rows.push(['Client CPU',sc.cpu_pct!=null?sc.cpu_pct+' %':'–']);
+    rows.push(['Wi-Fi retries',sc.wifi_retry_pct!=null?q(sc.wifi_retry_pct,10,25)+' % of frames sent':'–']);
+  }
+  $('sc-table').innerHTML=rows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('');
   $('rescue-status').innerHTML=s.ap.running?'<span class="ok">Broadcasting</span> as <b>'+esc(s.ap.ssid)+'</b>, '+(s.ap.live&&s.ap.live.clients||0)+' device(s) connected':'Not broadcasting'+(s.ap.mode==='auto'?' (the home connection is up; it comes back within about a minute if that drops)':'');
   var host=location.hostname; $('ssh-cmd').textContent='ssh root@'+host;
   $('ssh-keys').innerHTML=(s.ssh_keys||[]).map(function(k,i){return '<tr><td>'+esc(k.comment||'(no comment)')+'</td><td><code style="font-size:.8em">'+esc(k.type)+' '+esc(k.short)+'</code> <button class="b d" style="padding:4px 10px;margin-left:6px" onclick="if(confirm(\'Remove this key?\'))post({api:\'ssh_key_remove\',index:'+(i+1)+'})">Remove</button></td></tr>'}).join('')||'<tr><td colspan="2" class="mut">No keys</td></tr>';
