@@ -1,6 +1,7 @@
 #!/bin/bash
-# Provision the Soloist relay container (Debian 13): PipeWire from trixie-backports, an
-# AirPlay (RAOP) sink to the Gramofon, Spotify Soloist as a user service of `soloist`.
+# Provision the Soloist relay container (Debian 13): PipeWire from trixie-backports, a fifo
+# sink feeding snapserver (the Gramofon's snapclient plays it), an AirPlay (RAOP) sink kept as a
+# fallback, and Spotify Soloist as a user service of `soloist`.
 #
 # Run from this directory on the Mac:
 #   ./provision-ct.sh root@relay.lan [ssh options...]
@@ -10,7 +11,8 @@ set -euo pipefail
 HOST=${1:?usage: $0 user@host [ssh options]}; shift
 DIR=$(cd "$(dirname "$0")" && pwd)
 
-scp -q "$@" "$DIR/files/50-raop-gramofon.conf" "$DIR/files/soloist.service" "$HOST:/tmp/"
+scp -q "$@" "$DIR/files/50-raop-gramofon.conf" "$DIR/files/60-snapcast-fifo.conf" "$DIR/files/soloist.service" \
+  "$DIR/files/snapserver.conf" "$HOST:/tmp/"
 # shellcheck disable=SC2029
 ssh "$@" "$HOST" 'bash -s' <<'EOF'
 set -euo pipefail
@@ -27,7 +29,7 @@ Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 SRC
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends curl ca-certificates dbus-user-session >/dev/null
+apt-get install -y -qq --no-install-recommends curl ca-certificates dbus-user-session snapserver >/dev/null
 apt-get install -y -qq --no-install-recommends -t trixie-backports \
   pipewire pipewire-bin pipewire-pulse libpipewire-0.3-modules libspa-0.2-modules wireplumber >/dev/null
 say "$(pipewire --version | tail -1)"
@@ -39,8 +41,14 @@ H=/var/lib/soloist
 install -d -o soloist -g soloist $H/.config $H/.config/pipewire $H/.config/pipewire/pipewire.conf.d \
   $H/.config/systemd $H/.config/systemd/user $H/data $H/cache
 install -m 644 -o soloist -g soloist /tmp/50-raop-gramofon.conf $H/.config/pipewire/pipewire.conf.d/
+install -m 644 -o soloist -g soloist /tmp/60-snapcast-fifo.conf $H/.config/pipewire/pipewire.conf.d/
 install -m 644 -o soloist -g soloist /tmp/soloist.service $H/.config/systemd/user/
-rm -f /tmp/50-raop-gramofon.conf /tmp/soloist.service
+rm -f /tmp/50-raop-gramofon.conf /tmp/60-snapcast-fifo.conf /tmp/soloist.service
+
+# Snapcast server: PipeWire's fifo sink (owned by soloist) -> snapserver -> TCP 1704
+install -d -m 0750 -o soloist -g _snapserver /var/lib/snapfifo
+[ -f /etc/snapserver.conf.dist ] || cp /etc/snapserver.conf /etc/snapserver.conf.dist
+install -m 644 /tmp/snapserver.conf /etc/snapserver.conf && rm -f /tmp/snapserver.conf
 
 # API key file: root writes it, the service reads it through the group
 install -d -m 750 -o root -g soloist /etc/soloist
@@ -64,8 +72,10 @@ $R systemctl --user daemon-reload
 $R systemctl --user enable pipewire.service wireplumber.service pipewire-pulse.service soloist.service >/dev/null 2>&1
 $R systemctl --user restart pipewire.service wireplumber.service pipewire-pulse.service
 sleep 4
-$R wpctl status | sed -n '/Sinks:/,/Sources:/p' | grep -q 'Gramofon (AirPlay)' && say "AirPlay sink present" ||
-  say "AirPlay sink MISSING"
+$R wpctl status | sed -n '/Sinks:/,/Sources:/p' | grep -q 'Gramofon (Snapcast)' && say "Snapcast sink present" ||
+  say "Snapcast sink MISSING"
+systemctl enable --now snapserver >/dev/null 2>&1; systemctl restart snapserver; sleep 3
+ss -ltn | grep -q ':1704 ' && say "snapserver listening on 1704" || say "snapserver NOT listening"
 $R systemctl --user restart soloist.service || true
 $R systemctl --user is-active soloist.service >/dev/null && say "soloist running" ||
   say "soloist not running (no API key yet in /etc/soloist/soloist.env?)"

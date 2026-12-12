@@ -6,14 +6,21 @@ to (`error audio key 0 1`). Spotify's own Linux receiver,
 does play for those accounts, but it ships only for x86_64 and ARM, needs glibc 2.38 or later
 and PipeWire or PulseAudio, and is closed source, so it cannot run on the Gramofon's MIPS CPU.
 
-The relay runs Soloist on a small x86_64 container and sends its audio to the Gramofon over
-AirPlay:
+The relay runs Soloist on a small x86_64 container and sends its audio to the Gramofon with
+[Snapcast](https://github.com/badaix/snapcast) (FLAC over TCP):
 
 ```
-phone (Spotify app) --Spotify Connect--> Soloist (container) --PipeWire RAOP sink--> Gramofon
-                                                                (AirPlay 1, UDP)     shairport-sync
-                                                                                     -> AK4430 -> amplifier
+phone (Spotify app) --Spotify Connect--> Soloist (container) --PipeWire fifo sink--> snapserver
+                                                                                        | TCP 1704, FLAC
+                                                                Gramofon: snapclient <--+
+                                                                          -> AK4430 -> amplifier
 ```
+
+The first version relayed over AirPlay (PipeWire's RAOP sink to shairport-sync). It played,
+but choppily, and while it played Shellys on the same Wi-Fi dropped out of Home Assistant; see
+[Why not AirPlay](#why-not-airplay). The RAOP sink is still configured on the container as a
+fallback (`raop_sink.gramofon`). The Gramofon's own AirPlay receiver stays for iPhones and
+Macs; it takes the DAC from snapclient for the length of a session.
 
 The phone sees a Spotify Connect device (named `Beomaster` in the author's setup). The
 Gramofon's own librespot receiver was removed after tag `v0.2.0`.
@@ -23,8 +30,12 @@ Gramofon's own librespot receiver was removed after tag `v0.2.0`.
 | File | What it does |
 |---|---|
 | `relay/proxmox-create-ct.sh` | Creates the container on Proxmox VE: unprivileged Debian 13, 1 vCPU, 512 MB, 4 GB, network settings copied from a container already on the target subnet |
-| `relay/provision-ct.sh` | Installs PipeWire from `trixie-backports`, the AirPlay sink, Soloist (downloaded from Spotify's CDN on the container) and the `soloist` user service. Idempotent; re-run it to update Soloist |
-| `relay/files/50-raop-gramofon.conf` | PipeWire RAOP sink pointed at the Gramofon by address (no mDNS discovery across VLANs) |
+| `relay/provision-ct.sh` | Installs PipeWire from `trixie-backports`, snapserver, the fifo and AirPlay sinks, Soloist (downloaded from Spotify's CDN on the container) and the `soloist` user service. Idempotent; re-run it to update Soloist |
+| `relay/files/60-snapcast-fifo.conf` | PipeWire sink `snapcast_fifo` that writes 44.1 kHz S16 stereo into `/var/lib/snapfifo/spotify` |
+| `relay/files/snapserver.conf` | snapserver: that fifo as source `Spotify`, FLAC, 1 s buffer; only TCP 1704 faces the network (JSON-RPC on loopback, web UI off) |
+| `relay/files/50-raop-gramofon.conf` | Fallback: PipeWire RAOP sink pointed at the Gramofon by address (no mDNS discovery across VLANs) |
+| `build/build-snapclient.sh` | Static MIPS snapclient 0.31.0 for the Gramofon (libFLAC, ALSA; patched to drop OpenSSL and the script mixer) |
+| `device/etc/init.d/snapclient` | Runs it on the Gramofon when `gramofon.main.snapcast_server` is set |
 | `relay/files/soloist.service` | systemd user unit for Soloist, reading the API key from `/etc/soloist/soloist.env` |
 
 ## Setup
@@ -44,6 +55,23 @@ Gramofon's own librespot receiver was removed after tag `v0.2.0`.
 4. In the Spotify app, open the device picker and choose the Soloist device. The first pairing
    uses local discovery (mDNS plus an HTTP call from the phone to the container), so the phone
    must be able to reach it, see below.
+
+## Why not AirPlay
+
+Measured on 2026-12-12 with PipeWire 1.6.9's RAOP sink feeding shairport-sync 5.8.2:
+
+- **Choppy sound.** Over a 3-minute stream the receiver applied about 2,700 ppm of sync
+  correction with a sync window near 200 ms, and sent 9,365 resend requests (about 50 per
+  second) for only 65 missing packets. The sender's packets themselves were regular (sequence
+  and timestamp steps of 1 and 352, 7-9 ms apart), so the two ends disagreed about time.
+- **Shellys dropping out of Home Assistant.** The extra airtime made the Shellys' HTTPS
+  health check of Home Assistant exceed its 5 s timeout; their fallback script then changed
+  mode and Home Assistant reloaded them. Plain UDP at the same packet rate, local playback and
+  a failed RTSP session did not cause it.
+- `raop.transport = "tcp"` is not an alternative: shairport-sync rejects it at SETUP.
+
+Snapcast does its own clock sync and buffering over one TCP connection, so there are no
+resend storms, and FLAC halves the bytes on air compared with PCM.
 
 ## Traps
 
@@ -70,9 +98,9 @@ pass (author's setup: phones on PHONES `192.168.11.0/24`, container on SERVERS
 
 | From | To | Port | Why |
 |---|---|---|---|
-| Container | Gramofon | TCP 5000 | AirPlay RTSP control |
-| Container | Gramofon | UDP 6001-6010 | AirPlay audio, control and timing (pinned in `shairport-sync.conf`) |
-| Gramofon | Container | UDP 1024-65535 | timing and control replies to the sender's ports |
+| Gramofon | Container | TCP 1704 | Snapcast stream (the client connects to the server) |
+| Container | Gramofon | TCP 5000, UDP 6001-6010 | only for the AirPlay fallback sink |
+| Gramofon | Container | UDP 1024-65535 | only for the AirPlay fallback sink (timing and control replies) |
 | Container | internet | TCP 443 (and 80, 4070) | Spotify |
 | Phones | Container | TCP 1024-65535 | pairing from the app (`/zc` getInfo/addUser over HTTP); Soloist picks a new port at every start |
 | mDNS repeater | PHONES and SERVERS | UDP 5353 to 224.0.0.251 | the app finds `_spotify-connect._tcp` |

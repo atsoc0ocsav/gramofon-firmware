@@ -1,12 +1,12 @@
 [Unit]
-Description=Spotify Soloist (Spotify Connect) relaying to the Gramofon over AirPlay
+Description=Spotify Soloist (Spotify Connect), sent to the Gramofon through Snapcast
 After=pipewire.service wireplumber.service pipewire-pulse.service
 Wants=pipewire.service wireplumber.service pipewire-pulse.service
 
 [Service]
 EnvironmentFile=/etc/soloist/soloist.env
 ExecCondition=/bin/sh -c "grep -q ^SOLOIST_API_KEY=. /etc/soloist/soloist.env"
-ExecStart=/usr/local/bin/soloist --device-name "Beomaster" --api-key ${SOLOIST_API_KEY} --data-dir %h/data --cache-dir %h/cache --cache-size 200 --pipewire-device raop_sink.gramofon --ws 127.0.0.1:0
+ExecStart=/usr/local/bin/soloist --device-name "Beomaster" --api-key ${SOLOIST_API_KEY} --data-dir %h/data --cache-dir %h/cache --cache-size 200 --pipewire-device snapcast_fifo --ws 127.0.0.1:0
 Restart=on-failure
 RestartSec=10
 RestartPreventExitStatus=10

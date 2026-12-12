@@ -9,7 +9,7 @@ linked builds.
 Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's
 unit. Spotify plays through a relay: [docs/soloist-relay.md](docs/soloist-relay.md) runs
 Spotify's official Soloist receiver on a small x86_64 container and sends its audio to the
-Gramofon over AirPlay.
+Gramofon with Snapcast (FLAC over TCP); the Gramofon runs a static snapclient.
 
 Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor
 decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts
@@ -33,6 +33,7 @@ and it took most of the free flash. The build scripts and patches are in that ta
 | Component | Version | Notes |
 | --- | --- | --- |
 | AirPlay 1 receiver | shairport-sync 5.8.2 | ALSA `hw:0,0` (the PCM only takes S32), software volume, FFmpeg 9.1 reduced to the `alac` and `pcm_s16be` decoders, mbedtls 3.6.8, alsa-lib 1.2.16.1 |
+| Snapcast client | snapclient 0.31.0 | static, ALSA `default` (plug to the S32 PCM), FLAC via integer libFLAC 1.4.3; started when `gramofon.main.snapcast_server` is set; yields the DAC to AirPlay during a session |
 | SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
 | Management page | Lua CGI on the stock uhttpd (Fon's web UI and its `rpcd` JSON-RPC API on `/api` are removed; `/` redirects to the page) | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (AirPlay name, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
 | `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks, and the rescue access point: by default it broadcasts only while there is no home connection (Wi-Fi or wired), stopping and starting `hostapd` alone so the Wi-Fi client stays connected |
@@ -92,12 +93,13 @@ tools/      serial console (CH341 over libusb), flash dump helpers, test-tone ge
 
 ## Build
 
-On macOS with Homebrew: `brew install zig llvm automake gnupg xz`.
+On macOS with Homebrew: `brew install zig llvm automake gnupg xz cmake boost`.
 
 ```sh
 build/fetch-sources.sh            # downloads sources, checks pinned SHA-256
 build/build-shairport.sh          # alsa-lib, popt, libconfig, mbedtls, FFmpeg, shairport-sync
 build/build-dropbear.sh <dropbear-2026.95 tree>
+build/build-snapclient.sh         # libFLAC + snapclient (needs build-shairport.sh first; brew boost)
 python3 tools/make-tone.py        # device/opt/airplay/share/tone.wav
 ```
 
@@ -174,5 +176,6 @@ For the Spotify relay's flows (container, Gramofon, phones), see
 
 Built from upstream sources (fetched by `build/fetch-sources.sh`, not vendored):
 shairport-sync (MIT), FFmpeg (LGPL-2.1+), alsa-lib (LGPL-2.1+), mbedtls (Apache-2.0),
-popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style). Distributing the binaries carries
+popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style), Snapcast (GPL-3.0+), libFLAC
+(BSD-3-Clause), Boost headers (BSL-1.0). Distributing the binaries carries
 those licences' obligations.
