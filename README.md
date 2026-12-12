@@ -1,0 +1,145 @@
+# Gramofon revived
+
+Turns a **Fon Gramofon (FON2415)**, a 2014 Wi-Fi music streamer whose Spotify Connect and cloud
+services are dead, into a working **AirPlay receiver** with SSH access and a local management
+page. It keeps Fon's stock Linux kernel, because that kernel carries the only existing driver
+for the board's audio path, and replaces the userland services with current, statically
+linked builds.
+
+Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's
+unit. Spotify Connect (for Android) is in progress, see [Roadmap](#roadmap).
+
+## Hardware
+
+| Part | Detail |
+| --- | --- |
+| SoC | Atheros AR9341 (MIPS 74Kc, 533 MHz, big-endian, **no FPU**), 2.4 GHz 2x2 Wi-Fi |
+| RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit; some listings say 8 MB) |
+| Audio | AKM AK4430 DAC on the SoC's I2S port, 3.5 mm line out |
+| Ports | 2x 10/100 Ethernet (WAN `eth0`, LAN `eth1`), one button, one RGB LED |
+| Serial | 4-pin row next to the square pad: VCC, GND, RX, TX, 115200 8N1, 3.3 V |
+| Stock firmware | Fon "Coccinellidae" 1.2.26 (OpenWrt ar71xx, Linux 3.3.8, uClibc 0.9.33, BusyBox 1.19.4), root shell on the serial console without a password |
+
+## What it installs
+
+| Component | Version | Notes |
+| --- | --- | --- |
+| AirPlay 1 receiver | shairport-sync 5.8.2 | ALSA `hw:0,0` (the PCM only takes S32), software volume, FFmpeg 9.1 reduced to the `alac` and `pcm_s16be` decoders, mbedtls 3.6.8, alsa-lib 1.2.16.1 |
+| SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
+| Management page | Lua CGI on the stock uhttpd | status, home Wi-Fi client, DHCP/static/off per uplink, rescue access point, AirPlay name, LED mode, clock (NTP and time zone), reboot |
+| `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks |
+| `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
+| `dns-sd` shim | shell | registers AirPlay with Fon's mDNSResponder, whose client library is broken |
+
+Fon daemons disabled (not deleted): `ledd`, `buttond`, `anetd`, `wifid`, `configurator`
+(remote firmware upgrade), `inetcheckd`, `ideafixd`, `audiod`, `freecwmp2` (TR-069 remote
+management), `hotspotd`.
+
+## Management page
+
+`http://<device>/cgi-bin/manage`, HTTP basic auth (`/etc/httpd.conf`). On a fresh install the
+device answers on `192.168.10.1` over its own access point and its LAN port; that "rescue"
+network stays up even when the home Wi-Fi settings are wrong.
+
+- Network changes (home Wi-Fi, wired/Wi-Fi addressing, rescue network) are applied by
+  `net-apply` and **rolled back after 120 s unless you click "Keep these settings"**, so a
+  mistake cannot lock you out.
+- CSRF protection is a per-boot token embedded in the page plus a same-host Referer check.
+  This uhttpd does not pass custom request headers to CGI, so a header check does not work.
+- Wi-Fi passwords are never sent back to the browser.
+
+### LED
+
+The LED is three on/off GPIO lines, so it cannot be dimmed (and the 100 Hz kernel tick makes
+software PWM flicker).
+
+| Colour | Meaning |
+| --- | --- |
+| green | AirPlay is playing |
+| off (or a chosen idle colour) | online, idle |
+| red | no uplink |
+| yellow | a network change is waiting for confirmation |
+
+### Button
+
+Measured from the script's own press timestamp (never the kernel's `SEEN`), so stray events
+at boot cannot trigger anything.
+
+| Hold | Action |
+| --- | --- |
+| under 2 s | stop playback (AirPlay restarts and drops the stream) |
+| 3 to 8 s | reconnect the network |
+| 10 to 20 s | reboot |
+
+Powering on with the button held is the bootloader's own recovery and is untouched.
+
+## Layout
+
+```
+build/      build scripts (zig cross-compiler, static musl, soft-float MIPS32r2) and fetch-sources.sh
+device/     files as they land on the board (/etc, /opt); build outputs are gitignored
+install/    on-board install scripts
+tools/      serial console (CH341 over libusb), flash dump helpers, test-tone generator
+```
+
+## Build
+
+On macOS with Homebrew: `brew install zig llvm automake gnupg upx`.
+
+```sh
+build/fetch-sources.sh            # downloads sources, checks pinned SHA-256
+build/build-shairport.sh          # alsa-lib, popt, libconfig, mbedtls, FFmpeg, shairport-sync
+build/build-dropbear.sh <dropbear-2026.95 tree>
+python3 tools/make-tone.py        # device/opt/airplay/share/tone.wav
+```
+
+zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that run on the 2014
+kernel. `zig objcopy` cannot strip big-endian ELF; the scripts use `llvm-strip`.
+
+## Install
+
+1. Get a root shell: serial console (see [Serial console](#serial-console)), press Enter.
+2. Back up the whole flash first (`tools/flash/`); keep the `art` partition (Wi-Fi calibration).
+3. Install SSH (`install/install-ssh.sh`), then copy the `device/` tree and run
+   `install/install-gramofon.sh` on the board (`scp -O`: dropbear has no SFTP).
+4. Create `/etc/httpd.conf` with `/cgi-bin/manage:admin:<md5crypt hash>`
+   (`openssl passwd -1`).
+
+## Serial console
+
+The board only boots if the adapter's RXD wire is attached to the TX pin **after** power-on:
+that pin is a boot strap, and the adapter's pull-up (even through 4.7 kOhm) stops the boot.
+For the same reason, do not reboot with that wire attached.
+
+A CH341A in UART mode enumerates as USB `1a86:5523`, which macOS binds no driver to.
+`tools/serial/console_ch341.py` drives it directly through libusb
+(`uv run --with pyusb tools/serial/console_ch341.py 115200`), logs to `.serial/console.log`
+and sends whatever is appended to `.serial/tx.txt`; `tools/serial/run.py '<cmd>'` sends one
+command and prints the reply.
+
+## Traps worth knowing
+
+- **Fon's `ideafixd` holds `/dev/watchdog`** and stops feeding it when Fon's other daemons
+  disappear: disabling them without replacing `ideafixd` gives a silent reset loop. The stock
+  `/etc/init.d/watchdog` cannot take over (`/sbin/watchdog` is missing, BusyBox has no applet).
+- `/usr/lib/libdns_sd.so` points into Fon's build tree, and mDNSResponder runs in
+  static-file mode with no client socket; services are uci `*-service` sections.
+- Unused Wi-Fi sections have the type `wifi-iface-off`; the client section becomes
+  `wifi-iface` when configured.
+- The access point stays up while the Wi-Fi client fails to associate, and follows the
+  client's channel (one radio).
+- shairport-sync exits on some stream errors, so its init script respawns it.
+
+## Roadmap
+
+- **Spotify Connect** via librespot: `--passthrough` into an integer (Tremor) Ogg Vorbis
+  player, because the CPU has no FPU.
+- **Current kernel**: a full OpenWrt port needs a device tree and a port of the
+  `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
+
+## Third-party software
+
+Built from upstream sources (fetched by `build/fetch-sources.sh`, not vendored):
+shairport-sync (MIT), FFmpeg (LGPL-2.1+), alsa-lib (LGPL-2.1+), mbedtls (Apache-2.0),
+popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style). Distributing the binaries carries
+those licences' obligations.
