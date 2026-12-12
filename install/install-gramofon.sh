@@ -41,14 +41,15 @@ killall uhttpd rpcd mdnshelperd dnsmasqhelperd 2>/dev/null || true
 sleep 1
 /etc/init.d/web start
 # Fon daemons this replaces (LED, button, network modes, Wi-Fi interface toggling,
-# remote firmware upgrade, internet check, Fon's dead Spotify/audio, TR-069, hotspot).
+# remote firmware upgrade, internet check, Fon's dead Spotify/audio, TR-069, hotspot,
+# cronosd: NTP against Fon's dead servers every few minutes; gramofond sets the clock).
 # Disabled, not deleted.
-for s in ledd buttond anetd wifid configurator inetcheckd audiod freecwmp2 hotspotd hotspotd-preconf; do
+for s in ledd buttond anetd wifid configurator inetcheckd audiod freecwmp2 hotspotd hotspotd-preconf cronosd; do
 	[ -x /etc/init.d/$s ] || continue
 	/etc/init.d/$s stop >/dev/null 2>&1 || true
 	/etc/init.d/$s disable >/dev/null 2>&1 || true
 done
-killall ledd buttond anetd wifid configurator inetcheckd audiod 2>/dev/null || true
+killall ledd buttond anetd wifid configurator inetcheckd audiod cronosd 2>/dev/null || true
 # Spotify Connect (librespot + spotplay), if its files are in the package
 if [ -f opt/spotify/librespot.xz ]; then
 	cp -R opt/spotify /opt/
