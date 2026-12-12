@@ -7,8 +7,11 @@ for the board's audio path, and replaces the userland services with current, sta
 linked builds.
 
 Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's
-unit. Spotify Connect is installed and discoverable; end-to-end playback from a phone is not
-yet confirmed.
+unit. Spotify Connect is discovered by the app and logs in, but playback depends on the
+Spotify account: Spotify refuses librespot the audio decryption keys for accounts created
+after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no
+known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)).
+Older accounts are reported to still work.
 
 ## Hardware
 
