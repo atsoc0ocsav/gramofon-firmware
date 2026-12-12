@@ -8,6 +8,8 @@ mkdir -p /etc/hotplug.d/button /etc/hotplug.d/iface
 cp etc/hotplug.d/button/10-gramofon /etc/hotplug.d/button/
 cp etc/hotplug.d/iface/90-gramofon /etc/hotplug.d/iface/
 [ -f /etc/config/gramofon ] || cp etc/config/gramofon /etc/config/gramofon
+# a recognisable name on the network (DHCP, mDNS) instead of Fon's "fonera"
+uci set system.system.hostname=gramofon; uci commit system; echo gramofon > /proc/sys/kernel/hostname
 chmod 755 /opt/gramofon/bin/* /opt/gramofon/www/manage.lua /etc/init.d/gramofon /etc/init.d/wdfeed /etc/init.d/web \
 	/etc/hotplug.d/button/10-gramofon /etc/hotplug.d/iface/90-gramofon
 # Fon's web UI lives in the read-only image (/rom/www); deleting it through the overlay
