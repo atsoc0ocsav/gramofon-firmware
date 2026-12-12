@@ -70,13 +70,22 @@ button.primary{background:#0b57d0;color:#fff;border-color:#0b57d0}
 <p class="mut">The test tone briefly stops AirPlay (it holds the sound card), so it interrupts anything playing.</p>
 </section>
 
+<section><h2>Spotify Connect</h2>
+<p class="mut">Pick the Gramofon from the Spotify app's device list (needs a Premium account). The first time, the phone must be on the same network as the Gramofon; the login is then remembered here.</p>
+<label for="sp_name">Speaker name in Spotify</label><input id="sp_name" maxlength="32">
+<button onclick="post({api:'spotify_name',name:val('sp_name')})">Rename</button>
+<button onclick="post({api:'spotify_restart'})">Restart Spotify Connect</button>
+<button onclick="if(confirm('Forget the Spotify login stored on the Gramofon?'))post({api:'spotify_forget'})">Forget login</button>
+<button id="sp_toggle" onclick="post({api:'spotify_enable',on:S&&S.spotify.enabled?'0':'1'})">Turn off</button>
+</section>
+
 <section><h2>LED and button</h2>
 <div class="row"><div><label for="leds">LED</label><select id="leds"><option value="status">Show status</option><option value="off">Always off</option></select></div>
 <div><label for="led_idle">When idle and online</label><select id="led_idle"><option value="off">Off</option><option value="blue">Blue</option><option value="green">Green</option></select></div></div>
 <button onclick="post({api:'leds',leds:val('leds'),led_idle:val('led_idle')})">Save LED settings</button>
 <table style="margin-top:.8em">
 <tr><td colspan="2" class="mut">The LED is three on/off lines (red, green, blue), so it cannot be dimmed; colours are mixes of the three.</td></tr>
-<tr><td>Green</td><td>AirPlay is playing</td></tr>
+<tr><td>Green</td><td>AirPlay or Spotify is playing</td></tr>
 <tr><td>Off (or your idle colour)</td><td>Online, nothing playing</td></tr>
 <tr><td>Red</td><td>No network uplink (Wi-Fi not connected and no wired address)</td></tr>
 <tr><td>Yellow</td><td>A network change is waiting for confirmation</td></tr>
@@ -133,6 +142,8 @@ function ifRow(name,i,extra){
 function render(s){
   S=s; var w=s.wifi_client, l=w.live, ap=s.ap.live||{}, a=s.airplay, sy=s.system, r='';
   r+='<tr><td>AirPlay</td><td class="'+(a.running?'ok':'bad')+'">'+(a.running?(a.playing?'playing':'ready'):'stopped')+' as “'+esc(a.name)+'”</td></tr>';
+  var sp=s.spotify; r+='<tr><td>Spotify Connect</td><td class="'+(!sp.enabled?'mut':(sp.running?'ok':'bad'))+'">'+(!sp.enabled?'off':(sp.running?esc(sp.state)+' as “'+esc(sp.name)+'”':'not running'))+' <span class="mut">'+(sp.logged_in?'logged in':'not logged in yet')+'</span></td></tr>';
+  $('sp_toggle').textContent=sp.enabled?'Turn off':'Turn on';
   var wl=!w.enabled?'<span class="mut">not configured</span>':(l&&l.associated?'<span class="ok">connected to '+esc(l.ssid)+'</span> <span class="mut">'+esc(l.bssid)+', channel '+l.channel+', '+l.signal+' dBm, '+(l.bitrate?Math.round(l.bitrate/1000)+' Mbit/s':'')+'</span>':'<span class="bad">not connected</span> <span class="mut">(trying '+esc(w.ssid)+')</span>');
   r+='<tr><td>Home Wi-Fi</td><td>'+wl+'</td></tr>';
   r+=ifRow('Wi-Fi address',s.wwan);
@@ -150,7 +161,7 @@ function render(s){
     $('keyhint').textContent=w.has_key?'(saved; leave empty to keep)':'';
     fillIp('wan',s.config.wan); var ww=s.config.wwan; if(ww.proto==='off')ww.proto='dhcp'; fillIp('wwan',ww);
     $('ap_ssid').value=s.ap.ssid||''; $('lan_ip').value=s.config.lan.ip||''; $('lan_mask').value=s.config.lan.mask||'';
-    $('ap_name').value=a.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
+    $('ap_name').value=a.name||''; $('sp_name').value=s.spotify.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
     $('timezone').innerHTML=s.ntp.zones.map(function(z){return '<option>'+esc(z)+'</option>'}).join(''); $('timezone').value=s.ntp.timezone;
     $('ntp_servers').value=s.ntp.servers||'';
   }

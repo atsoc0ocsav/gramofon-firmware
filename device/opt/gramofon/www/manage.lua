@@ -196,6 +196,13 @@ local function status()
 			time_synced = exists(NTP_OK),
 		},
 		airplay = airplay_status(),
+		spotify = {
+			enabled = c:get("gramofon", "main", "spotify") ~= "0",
+			running = cmd("pidof librespot") ~= "",
+			name = c:get("gramofon", "main", "spotify_name") or "Gramofon",
+			state = trim(readfile("/tmp/spotify-state") or "idle"),
+			logged_in = exists("/etc/spotify/credentials.json"),
+		},
 		wan = iface_status(conn, "wan"),
 		wwan = iface_status(conn, "wwan"),
 		lan = iface_status(conn, "lan"),
@@ -444,6 +451,25 @@ local function post(f)
 		if was then os.execute("/etc/init.d/airplay start >/dev/null 2>&1") end
 		if rc ~= 0 then return { ok = false, error = "aplay failed (exit " .. tostring(rc) .. ")" } end
 		return { ok = true, message = "Played a 3 s 440 Hz tone at -30 dBFS" .. (was and "; AirPlay restarted" or "") }
+	elseif a == "spotify_name" then
+		local name = f.name
+		if type(name) ~= "string" or not name:match("^[%w _%-]+$") or #name > 32 then
+			return { ok = false, error = "Name must be 1 to 32 letters, digits, spaces, _ or -" }
+		end
+		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "spotify_name", name); c:commit("gramofon")
+		os.execute("/etc/init.d/spotify restart >/dev/null 2>&1")
+		return { ok = true, message = "Spotify name set to " .. name .. "; restarted" }
+	elseif a == "spotify_restart" then
+		os.execute("/etc/init.d/spotify restart >/dev/null 2>&1")
+		return { ok = true, message = "Spotify Connect restarted" }
+	elseif a == "spotify_forget" then
+		os.execute("/etc/init.d/spotify stop >/dev/null 2>&1; rm -f /etc/spotify/credentials.json; /etc/init.d/spotify start >/dev/null 2>&1")
+		return { ok = true, message = "Spotify login forgotten; select the Gramofon again from the Spotify app to log in" }
+	elseif a == "spotify_enable" then
+		local on = f.on == "1"
+		local c = uci.cursor(); c:set("gramofon", "main", "settings"); c:set("gramofon", "main", "spotify", on and "1" or "0"); c:commit("gramofon")
+		os.execute(on and "/etc/init.d/spotify start >/dev/null 2>&1" or "/etc/init.d/spotify stop >/dev/null 2>&1")
+		return { ok = true, message = on and "Spotify Connect on" or "Spotify Connect off" }
 	elseif a == "leds" then return set_leds(f)
 	elseif a == "ntp" then return set_ntp(f)
 	elseif a == "ntp_sync" then return ntp_sync()
