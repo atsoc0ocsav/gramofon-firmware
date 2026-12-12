@@ -50,6 +50,4 @@ if [ "$devs" != "$cur" ] || [ "$1" = "force" ]; then
 	for p in $(pgrep -f '^/usr/bin/mDNSResponder '); do kill -KILL "$p"; done
 	/etc/init.d/mDNSResponder start >/dev/null 2>&1
 	logger -t gramofon "mDNS uplinks: ${devs:-none}"
-	# librespot binds its own mDNS to the uplink addresses at start; follow the change
-	[ -f /var/run/spotify-loop.pid ] && { /etc/init.d/spotify stop; /etc/init.d/spotify start; } >/dev/null 2>&1
 fi

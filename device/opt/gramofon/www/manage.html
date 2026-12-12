@@ -65,20 +65,13 @@ table.kv td:first-child{color:var(--mut);width:42%}
 <section class="tab" id="t-music">
 <div class="card"><h2>Now playing</h2>
 <div id="np" class="mut">Nothing playing</div>
-<table class="kv" style="margin-top:10px"><tr><td>Spotify volume</td><td id="np-spvol">–</td></tr></table>
 <p class="hint" style="margin-top:10px">Play, pause, skip and volume are controlled from the phone or computer that is playing, so they stay in step with the app.</p></div>
 <div class="card"><h2>Output level</h2>
 <p class="hint">The level the Gramofon sends to the amplifier, whatever is playing. Set it once to suit the amplifier input (start low, raise until the amplifier's own volume knob has a comfortable range), then leave it. Use the test tone below to compare.</p>
 <div style="display:flex;align-items:center;gap:12px"><input type="range" id="lvl" min="0" max="15" step="1" style="flex:1;padding:0"><b id="lvl-v" style="min-width:3.5em;text-align:right">–</b></div>
 <div class="btns"><button class="b p" onclick="post({api:'output_level',level:val('lvl')})">Set level</button></div></div>
-<div class="card"><h2>Spotify Connect</h2>
-<p class="hint">In the Spotify app, tap the devices icon and choose the Gramofon. Needs Spotify Premium. The first time, the phone must be on the same network as the Gramofon; after that the login is remembered.</p>
-<div id="sp-status" class="mut"></div>
-<label for="sp_name">Name shown in Spotify</label><input id="sp_name" maxlength="32">
-<div class="btns"><button class="b p" onclick="post({api:'spotify_name',name:val('sp_name')})">Save name</button><button class="b" onclick="post({api:'spotify_restart'})">Restart</button><button class="b" id="sp_toggle" onclick="post({api:'spotify_enable',on:S&&S.spotify.enabled?'0':'1'})">Turn off</button><button class="b d" onclick="if(confirm('Forget the Spotify login on the Gramofon?'))post({api:'spotify_forget'})">Forget login</button></div>
-</div>
 <div class="card"><h2>AirPlay</h2>
-<p class="hint">On an iPhone, iPad or Mac, open the AirPlay menu and choose the Gramofon.</p>
+<p class="hint">On an iPhone, iPad or Mac, open the AirPlay menu and choose the Gramofon. Spotify reaches it the same way, through a Spotify Connect receiver on another machine that sends its audio here over AirPlay (see <code>docs/soloist-relay.md</code> in the project).</p>
 <div id="ap-status" class="mut"></div>
 <label for="ap_name">Name shown in AirPlay</label><input id="ap_name" maxlength="32">
 <div class="btns"><button class="b p" onclick="post({api:'airplay_name',name:val('ap_name')})">Save name</button><button class="b" onclick="post({api:'airplay_restart'})">Restart</button><button class="b" onclick="post({api:'airplay_stop'})">Stop</button></div>
@@ -179,21 +172,20 @@ $('wan_block').innerHTML=ipBlock('wan'); $('wwan_block').innerHTML=ipBlock('wwan
 $('wwan_proto').querySelector('option[value=off]').remove();
 function fillIp(p,c){$(p+'_proto').value=c.proto||'dhcp';if(!$(p+'_proto').value)$(p+'_proto').value='dhcp';$(p+'_ip').value=c.ip||'';$(p+'_mask').value=c.mask||'';$(p+'_gw').value=c.gw||'';$(p+'_dns').value=c.dns||'';toggle(p)}
 function upt(s){if(s==null)return'';var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+' d ':'')+(h?h+' h ':'')+m+' min'}
-function ledColour(s){var a=s.airplay,sp=s.spotify,online=(s.wwan&&s.wwan.up&&s.wwan.gateway)||(s.wan&&s.wan.up&&s.wan.gateway);
+function ledColour(s){var a=s.airplay,online=(s.wwan&&s.wwan.up&&s.wwan.gateway)||(s.wan&&s.wan.up&&s.wan.gateway);
   if(s.leds==='off')return '#555'; if(s.apply_pending!=null)return '#eab308'; if(a.playing)return '#16a34a'; if(!online)return '#dc2626';
   return s.led_idle==='blue'?'#3b82f6':s.led_idle==='green'?'#16a34a':'#555'}
 function render(s){
-  S=s; var w=s.wifi_client,l=w.live,a=s.airplay,sp=s.spotify,sy=s.system;
+  S=s; var w=s.wifi_client,l=w.live,a=s.airplay,sy=s.system;
   $('led').style.background=ledColour(s);
-  var playing=a.playing, src=playing?(sp.state==='playing'?'Spotify':'AirPlay'):'';
+  var playing=a.playing;
   $('o-music').innerHTML=playing?'<span class="ok">Playing</span>':'Ready';
-  $('o-music-s').textContent=playing?('via '+src):[(sp.running?'Spotify':''),(a.running?'AirPlay':'')].filter(Boolean).join(' and ')+' waiting';
+  $('o-music-s').textContent=playing?'via AirPlay':(a.running?'AirPlay waiting':'AirPlay stopped');
   if(!w.enabled){$('o-wifi').innerHTML='<span class="mut">Not set up</span>';$('o-wifi-s').textContent='Open the Network tab to connect'}
   else if(l&&l.associated){$('o-wifi').innerHTML=bars(l.signal)+' '+esc(l.ssid);$('o-wifi-s').textContent=quality(l.signal)+' signal'+(s.wwan.address?', '+s.wwan.address:'')}
   else{$('o-wifi').innerHTML='<span class="bad">Not connected</span>';$('o-wifi-s').textContent='trying '+(w.ssid||'')}
   $('o-dev').textContent='Up '+upt(sy.uptime); $('o-dev-s').textContent=Math.round(sy.mem_avail_kb/1024)+' MB memory free'+(sy.time_synced?'':', clock not set');
   var d='';
-  d+='<tr><td>Spotify Connect</td><td>'+(!sp.enabled?'off':sp.running?'“'+esc(sp.name)+'”, '+esc(sp.state)+(sp.logged_in?'':' (not logged in yet)'):'<span class="bad">not running</span>')+'</td></tr>';
   d+='<tr><td>AirPlay</td><td>'+(a.running?'“'+esc(a.name)+'”, '+(a.playing?'playing':'ready'):'<span class="bad">stopped</span>')+'</td></tr>';
   d+='<tr><td>Wi-Fi address</td><td>'+(s.wwan.up?esc(s.wwan.address)+(s.wwan.gateway?' via '+esc(s.wwan.gateway):''):'<span class="mut">none</span>')+'</td></tr>';
   d+='<tr><td>Wired address</td><td>'+(s.wan.up?esc(s.wan.address):'<span class="mut">'+(s.wired_link?'none':'no cable')+'</span>')+'</td></tr>';
@@ -203,18 +195,14 @@ function render(s){
   $('o-details').innerHTML=d;
   $('w-current').innerHTML=!w.enabled?'Not connected to a home network yet.':(l&&l.associated?'Connected to <b>'+esc(l.ssid)+'</b> '+bars(l.signal)+' '+quality(l.signal)+' signal, channel '+l.channel+(l.bitrate?', '+Math.round(l.bitrate/1000)+' Mbit/s':''):'<span class="bad">Trying to connect to <b>'+esc(w.ssid)+'</b>…</span>');
   $('wdisc').style.display=w.enabled?'':'none';
-  $('sp-status').innerHTML=!sp.enabled?'Spotify Connect is off.':sp.running?('Ready as <b>'+esc(sp.name)+'</b>'+(sp.logged_in?'':' (no Spotify account linked yet)')):'<span class="bad">Not running</span>';
   var au=s.audio||{};
-  if(au.track&&a.playing){$('np').innerHTML='<b style="color:var(--ink)">'+esc(au.track.name)+'</b><br>'+esc(au.track.artists)+(au.track.album?' · '+esc(au.track.album):'')+'<br><span class="ok">Spotify</span>'}
-  else if(a.playing){$('np').innerHTML='<span class="ok">Playing</span> (AirPlay)'}
-  else{$('np').textContent=au.track?'Paused or stopped. Last track: '+au.track.name+' – '+au.track.artists:'Nothing playing'}
-  $('np-spvol').textContent=au.spotify_volume!=null?au.spotify_volume+' %':'–';
+  if(a.playing){$('np').innerHTML='<span class="ok">Playing</span> (AirPlay)'}
+  else{$('np').textContent='Nothing playing'}
   if(!lvlTouched&&au.output_level!=null){$('lvl').value=au.output_level;$('lvl-v').textContent=au.output_level+' / 15'}
   $('ap-status').innerHTML=a.running?('Ready as <b>'+esc(a.name)+'</b>'):'<span class="bad">Stopped</span>';
   $('rescue-status').innerHTML=s.ap.running?'<span class="ok">Broadcasting</span> as <b>'+esc(s.ap.ssid)+'</b>, '+(s.ap.live&&s.ap.live.clients||0)+' device(s) connected':'Not broadcasting'+(s.ap.mode==='auto'?' (the home connection is up; it comes back within about a minute if that drops)':'');
   var host=location.hostname; $('ssh-cmd').textContent='ssh root@'+host;
   $('ssh-keys').innerHTML=(s.ssh_keys||[]).map(function(k,i){return '<tr><td>'+esc(k.comment||'(no comment)')+'</td><td><code style="font-size:.8em">'+esc(k.type)+' '+esc(k.short)+'</code> <button class="b d" style="padding:4px 10px;margin-left:6px" onclick="if(confirm(\'Remove this key?\'))post({api:\'ssh_key_remove\',index:'+(i+1)+'})">Remove</button></td></tr>'}).join('')||'<tr><td colspan="2" class="mut">No keys</td></tr>';
-  $('sp_toggle').textContent=sp.enabled?'Turn off':'Turn on';
   $('lanaddr').textContent='http://'+(s.config.lan.ip||'')+'/cgi-bin/manage'; $('ntp_last').textContent=s.ntp.last||'never';
   var p=$('pending'); if(s.apply_pending!=null){p.style.display='block';$('left').textContent=s.apply_pending}else p.style.display='none';
   if(!filled){filled=true;
@@ -222,7 +210,7 @@ function render(s){
     $('keyhint').innerHTML=w.has_key?'<span class="mut">(saved; leave empty to keep)</span>':'';
     fillIp('wan',s.config.wan); var ww=s.config.wwan; if(ww.proto==='off')ww.proto='dhcp'; fillIp('wwan',ww);
     $('ap_ssid').value=s.ap.ssid||''; $('rescue_mode').value=s.ap.mode||'auto'; $('lan_ip').value=s.config.lan.ip||''; $('lan_mask').value=s.config.lan.mask||'';
-    $('ap_name').value=a.name||''; $('sp_name').value=sp.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
+    $('ap_name').value=a.name||''; $('leds').value=s.leds; $('led_idle').value=s.led_idle;
     $('timezone').innerHTML=s.ntp.zones.map(function(z){return '<option>'+esc(z)+'</option>'}).join(''); $('timezone').value=s.ntp.timezone; $('ntp_servers').value=s.ntp.servers||'';
   }
 }

@@ -15,13 +15,3 @@ fetch libconfig-1.8.3.tar.gz https://github.com/hyperrealm/libconfig/archive/ref
 fetch mbedtls-3.6.8.tar.bz2 https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2 bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b
 fetch popt-1.19.tar.gz https://ftp.osuosl.org/pub/rpm/popt/releases/popt-1.x/popt-1.19.tar.gz c25a4838fc8e4c1c8aacb8bd620edb3084a3d63bf8987fdad3ca2758c63240f9
 fetch shairport-sync-5.8.2.tar.gz https://github.com/mikebrady/shairport-sync/archive/refs/tags/5.8.2.tar.gz 076aa6f2231a48d7b88687ae9c083028eec357bdad7031e736282b5f1d061b84
-fetch libogg-1.3.6.tar.xz https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.xz 5c8253428e181840cd20d41f3ca16557a9cc04bad4a3d04cce84808677fa1061
-# Tremor (integer Vorbis) and xz-embedded have no release tarballs: pinned git commits
-[ -f tremor-master.tar.gz ] || {
-	git clone -q https://gitlab.xiph.org/xiph/tremor.git tremor-master && git -C tremor-master checkout -q 820fb3237ea81af44c9cc468c8b4e20128e3e5ad &&
-	tar czf tremor-master.tar.gz tremor-master && rm -rf tremor-master; }
-echo "ok   tremor-master.tar.gz (commit 820fb32)"
-[ -d xz-embedded ] || { git clone -q https://github.com/tukaani-project/xz-embedded.git && git -C xz-embedded checkout -q 52f2742ffcc8e19ad8fed94c03b8b16337b28bd0; }
-echo "ok   xz-embedded (commit 52f2742)"
-[ -d librespot ] || git clone -q --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git
-echo "ok   librespot (tag v0.8.0, commit d36f9f1)"

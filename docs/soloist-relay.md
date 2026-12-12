@@ -15,9 +15,8 @@ phone (Spotify app) --Spotify Connect--> Soloist (container) --PipeWire RAOP sin
                                                                                      -> AK4430 -> amplifier
 ```
 
-The phone sees a Spotify Connect device (named `Beomaster` in the author's setup) and the
-Gramofon's own librespot is switched off (`uci set gramofon.main.spotify=0`) so the app does
-not show a second, non-working device.
+The phone sees a Spotify Connect device (named `Beomaster` in the author's setup). The
+Gramofon's own librespot receiver was removed after tag `v0.2.0`.
 
 ## Files
 
@@ -75,9 +74,12 @@ pass (author's setup: phones on PHONES `192.168.11.0/24`, container on SERVERS
 | Container | Gramofon | UDP 6001-6010 | AirPlay audio, control and timing (pinned in `shairport-sync.conf`) |
 | Gramofon | Container | UDP 1024-65535 | timing and control replies to the sender's ports |
 | Container | internet | TCP 443 (and 80, 4070) | Spotify |
-| Phones | Container | TCP, Soloist's discovery port | pairing from the app (getInfo/addUser over HTTP) |
+| Phones | Container | TCP 1024-65535 | pairing from the app (`/zc` getInfo/addUser over HTTP); Soloist picks a new port at every start |
 | mDNS repeater | PHONES and SERVERS | UDP 5353 to 224.0.0.251 | the app finds `_spotify-connect._tcp` |
 
 Limit the mDNS rule on the server network to the container's address, as for the Gramofon on
-the IoT network. Soloist's documentation does not name a fixed discovery port; read it from
-`ss -ltnp` on the container once Soloist runs.
+the IoT network. Soloist has no option for its discovery port and chose a different one at
+each start (42585, then 58617, on 2.0.0.24), so the phones-to-container rule has to cover the
+ephemeral range. Its advertisement is `_spotify-connect._tcp` with `CPath=/zc`; check from a
+phone's network with `dns-sd -B _spotify-connect._tcp` and
+`curl "http://<container>:<port>/zc?action=getInfo"`.

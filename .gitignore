@@ -1,16 +1,11 @@
 # Third-party source tarballs: fetched by build/fetch-sources.sh (hashes pinned there)
 build/*.tar.*
 build/*.asc
-build/xz-embedded/
-build/librespot/
-build/tremor-master/
 
 # Build outputs dropped into the device tree by build/build-shairport.sh
 device/opt/airplay/bin/shairport-sync
 device/opt/airplay/share/alsa/
 device/opt/airplay/share/tone.wav
-device/opt/spotify/*.xz
-device/opt/spotify/bin/xzminidec
 
 # Flash dumps and board backups: they hold this unit's Wi-Fi keys, SSH host keys,
 # web password hash and Fon per-device credentials. Never commit them.

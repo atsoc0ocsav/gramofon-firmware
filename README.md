@@ -7,13 +7,15 @@ for the board's audio path, and replaces the userland services with current, sta
 linked builds.
 
 Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's
-unit. Spotify Connect is discovered by the app and logs in, but playback depends on the
-Spotify account: Spotify refuses librespot the audio decryption keys for accounts created
-after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no
-known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)).
-Older accounts are reported to still work.
-For those accounts, [docs/soloist-relay.md](docs/soloist-relay.md) runs Spotify's official
-Soloist receiver on a small x86_64 container and relays it to the Gramofon over AirPlay.
+unit. Spotify plays through a relay: [docs/soloist-relay.md](docs/soloist-relay.md) runs
+Spotify's official Soloist receiver on a small x86_64 container and sends its audio to the
+Gramofon over AirPlay.
+
+Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor
+decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts
+created after an unstated cutoff (`error audio key 0 1`), for every librespot version and with
+no known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)),
+and it took most of the free flash. The build scripts and patches are in that tag.
 
 ## Hardware
 
@@ -32,8 +34,7 @@ Soloist receiver on a small x86_64 container and relays it to the Gramofon over 
 | --- | --- | --- |
 | AirPlay 1 receiver | shairport-sync 5.8.2 | ALSA `hw:0,0` (the PCM only takes S32), software volume, FFmpeg 9.1 reduced to the `alac` and `pcm_s16be` decoders, mbedtls 3.6.8, alsa-lib 1.2.16.1 |
 | SSH | dropbear 2026.95 | static, public-key only (password auth compiled out) |
-| Management page | Lua CGI on the stock uhttpd (Fon's web UI and its `rpcd` JSON-RPC API on `/api` are removed; `/` redirects to the page) | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (Spotify and AirPlay names, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
-| Spotify Connect | librespot 0.8.0 + `spotplay` | librespot runs with `--passthrough` and the pipe backend, so it never decodes; `spotplay` (`player/spotplay.c`) decodes with Tremor (fixed point, the CPU has no FPU) and plays on ALSA. librespot is 6.9 MB, so both are stored xz-compressed in flash and unpacked to `/tmp` at start (UPX stubs need `memfd_create`, which Linux 3.3 lacks). Patched for the old kernel: IPv4 fallback for the discovery server, `SO_REUSEPORT` optional in libmdns (`patches/`). Login comes from the Spotify app over zeroconf and is cached in `/etc/spotify` |
+| Management page | Lua CGI on the stock uhttpd (Fon's web UI and its `rpcd` JSON-RPC API on `/api` are removed; `/` redirects to the page) | tabs for overview, Wi-Fi (scan with signal bars, connect, disconnect), music (AirPlay name, restart, test tone), network (wired port, rescue access point) and device (page password, LED, clock, restart) |
 | `gramofond` | shell daemon | LED from real state, keeps the radio on the home network's channel, NTP, mDNS on the live uplinks, and the rescue access point: by default it broadcasts only while there is no home connection (Wi-Fi or wired), stopping and starting `hostapd` alone so the Wi-Fi client stays connected |
 | `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
 | `dns-sd` shim | shell | registers AirPlay with Fon's mDNSResponder, whose client library is broken |
@@ -91,15 +92,12 @@ tools/      serial console (CH341 over libusb), flash dump helpers, test-tone ge
 
 ## Build
 
-On macOS with Homebrew: `brew install zig llvm automake gnupg xz rustup`, then
-`rustup toolchain install nightly --component rust-src`.
+On macOS with Homebrew: `brew install zig llvm automake gnupg xz`.
 
 ```sh
 build/fetch-sources.sh            # downloads sources, checks pinned SHA-256
 build/build-shairport.sh          # alsa-lib, popt, libconfig, mbedtls, FFmpeg, shairport-sync
 build/build-dropbear.sh <dropbear-2026.95 tree>
-build/build-spotplay.sh           # libogg, Tremor, xzminidec, spotplay (needs build-shairport.sh first)
-build/build-librespot.sh build/librespot   # Rust nightly + rust-src (rustup), build-std
 python3 tools/make-tone.py        # device/opt/airplay/share/tone.wav
 ```
 
@@ -151,6 +149,9 @@ command and prints the reply.
 - The access point stays up while the Wi-Fi client fails to associate, and follows the
   client's channel (one radio).
 - shairport-sync exits on some stream errors, so its init script respawns it.
+- Fon's `rc.common` `restart()` runs `trap '' TERM` before `start`, so a daemon started by a
+  restart inherits SIGTERM as ignored and survives the next `stop`. The Gramofon init
+  scripts override `restart()`; mDNSResponder is stopped with SIGINT.
 
 ## Networks
 
@@ -162,9 +163,6 @@ For the Spotify relay's flows (container, Gramofon, phones), see
 
 ## Roadmap
 
-- Confirm Spotify Connect end to end from a phone, and volume control through librespot's
-  `--onevent` hook (the passthrough decoder cannot apply volume itself, so `spotplay` reads it
-  from `/tmp/spotify-volume`).
 - **Slim read-only image**: rebuild the squashfs without Fon's unused stack (Python 2.7,
   GStreamer, GLib, libxml2, mopidy, the old web UI, hotspot), keeping the stock kernel, to
   free several MB for the writable overlay (about 0.8 MB free now). Needs a reflash of the
@@ -176,6 +174,5 @@ For the Spotify relay's flows (container, Gramofon, phones), see
 
 Built from upstream sources (fetched by `build/fetch-sources.sh`, not vendored):
 shairport-sync (MIT), FFmpeg (LGPL-2.1+), alsa-lib (LGPL-2.1+), mbedtls (Apache-2.0),
-popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style), librespot (MIT), libmdns (MIT),
-libogg and Tremor (BSD-3-Clause), xz-embedded (0BSD). Distributing the binaries carries
+popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style). Distributing the binaries carries
 those licences' obligations.

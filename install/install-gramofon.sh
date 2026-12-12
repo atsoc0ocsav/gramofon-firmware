@@ -50,14 +50,14 @@ for s in ledd buttond anetd wifid configurator inetcheckd audiod freecwmp2 hotsp
 	/etc/init.d/$s disable >/dev/null 2>&1 || true
 done
 killall ledd buttond anetd wifid configurator inetcheckd audiod cronosd 2>/dev/null || true
-# Spotify Connect (librespot + spotplay), if its files are in the package
-if [ -f opt/spotify/librespot.xz ]; then
-	cp -R opt/spotify /opt/
-	cp etc/init.d/spotify /etc/init.d/spotify
-	chmod 755 /opt/spotify/bin/* /etc/init.d/spotify
-	mkdir -p /etc/spotify
-	/etc/init.d/spotify enable
-	/etc/init.d/spotify restart >/dev/null 2>&1 || true
+# Spotify Connect via librespot was removed after v0.2.0 (Spotify refuses audio keys to
+# librespot for newer accounts); take out what an older install left behind.
+if [ -f /etc/init.d/spotify ]; then
+	/etc/init.d/spotify stop >/dev/null 2>&1 || true
+	/etc/init.d/spotify disable >/dev/null 2>&1 || true
+	rm -rf /etc/init.d/spotify /opt/spotify /etc/spotify /tmp/spotify /tmp/spotify-* /var/run/spotify-loop.pid
+	uci -q delete gramofon.main.spotify; uci -q delete gramofon.main.spotify_name; uci -q delete gramofon.main.spotify_bitrate
+	uci commit gramofon
 fi
 # Fon's mDNS entries for its dead Spotify Connect and MPD services would show up as
 # devices that never answer
