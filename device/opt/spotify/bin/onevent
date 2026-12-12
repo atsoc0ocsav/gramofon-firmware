@@ -1,0 +1,14 @@
+#!/bin/sh
+# librespot --onevent hook. The passthrough decoder cannot apply volume itself, so the
+# volume goes to a file that spotplay reads; playback state goes to a file the LED and the
+# management page read.
+case "$PLAYER_EVENT" in
+	volume_changed|session_connected) [ -n "$VOLUME" ] && echo "$VOLUME" > /tmp/spotify-volume ;;
+esac
+case "$PLAYER_EVENT" in
+	playing) echo playing > /tmp/spotify-state ;;
+	paused) echo paused > /tmp/spotify-state ;;
+	stopped|session_disconnected|end_of_track) echo idle > /tmp/spotify-state ;;
+	session_connected) echo "${USER_NAME:-connected}" > /tmp/spotify-user ;;
+esac
+exit 0

@@ -32,6 +32,19 @@ for s in ledd buttond anetd wifid configurator inetcheckd audiod freecwmp2 hotsp
 	/etc/init.d/$s disable >/dev/null 2>&1 || true
 done
 killall ledd buttond anetd wifid configurator inetcheckd audiod 2>/dev/null || true
+# Spotify Connect (librespot + spotplay), if its files are in the package
+if [ -f opt/spotify/librespot.xz ]; then
+	cp -R opt/spotify /opt/
+	cp etc/init.d/spotify /etc/init.d/spotify
+	chmod 755 /opt/spotify/bin/* /etc/init.d/spotify
+	mkdir -p /etc/spotify
+	/etc/init.d/spotify enable
+	/etc/init.d/spotify restart >/dev/null 2>&1 || true
+fi
+# Fon's mDNS entries for its dead Spotify Connect and MPD services would show up as
+# devices that never answer
+for e in SpotifyPriv SpotifyPub SpotifyWan MPDPriv MPDPub; do uci -q delete mDNSResponder.$e; done
+uci commit mDNSResponder
 /etc/init.d/gramofon enable
 /etc/init.d/gramofon stop >/dev/null 2>&1 || true
 /etc/init.d/gramofon start
