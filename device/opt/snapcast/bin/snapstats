@@ -9,11 +9,15 @@
 #                 the first 5 s of a playback session are snapclient's initial alignment and not counted
 #   xrun_total    ALSA underruns
 #   rx_kbps       Wi-Fi receive rate while playing (almost all of it is the stream)
+#   starved_total frames the player asked for but the stream did not have ("Not enough frames")
 #   connected / server / codec / format / last_chunk / updated
+# Every other line is also kept in /tmp/snapcast-events.log (about the last 400 lines), and lines
+# that repeat in bursts (ALSA reopen loops) reach syslog at most once per message every 10 s, so
+# a burst cannot push the start of an incident out of the 64 KB syslog.
 # Stats line: "Chunk: <age> <mini> <short> <long> <bufsize> <dac ms> <frames corrected>",
 # times in units of 0.1 ms.
 BEGIN {
-	WINDOW = 60; OUT = "/tmp/snapcast-stats"
+	WINDOW = 60; OUT = "/tmp/snapcast-stats"; EV = "/tmp/snapcast-events.log"; ev_lines = 0; starved_total = 0
 	n = 0; head = 0; samples = 0; hard_total = 0; xrun_total = 0; connected = 0
 	hard_n = 0; hard_i = 0; last_rx = -1; session_start = 0; last_rx_t = 0; rx_kbps = 0; last_chunk = 0
 	write_summary()
@@ -39,7 +43,7 @@ function write_summary(   i, j, k, cnt, a, tmp, med, p95, mx, corr, now, h10) {
 	if (now - last_chunk > 10) rx_kbps = 0
 	printf "updated=%d\nlast_chunk=%d\nconnected=%d\nserver=%s\ncodec=%s\nformat=%s\nsamples=%d\n", now, last_chunk, connected, server, codec, format, cnt > OUT
 	printf "off_med_ms=%.1f\noff_p95_ms=%.1f\noff_max_ms=%.1f\n", med / 10, p95 / 10, mx / 10 > OUT
-	printf "corr_ppm=%.0f\ndac_ms=%s\nhard_10min=%d\nhard_total=%d\nhard_last=%d\nxrun_total=%d\nrx_kbps=%.0f\n", cnt ? 1e6 * corr / (44100 * cnt) : 0, dac, h10, hard_total, hard_last, xrun_total, rx_kbps > OUT
+	printf "corr_ppm=%.0f\ndac_ms=%s\nhard_10min=%d\nhard_total=%d\nhard_last=%d\nxrun_total=%d\nstarved_total=%d\nrx_kbps=%.0f\n", cnt ? 1e6 * corr / (44100 * cnt) : 0, dac, h10, hard_total, hard_last, xrun_total, starved_total, rx_kbps > OUT
 	close(OUT)
 }
 /\(Stats\) Chunk:/ {
@@ -67,5 +71,19 @@ function write_summary(   i, j, k, cnt, a, tmp, med, p95, mx, corr, now, h10) {
 	write_summary()
 }
 /XRUN/ { xrun_total++ }
+/Not enough frames available/ { starved_total++ }
 /No chunk received/ { n = 0; head = 0; write_summary() }
-{ print; fflush() }
+{
+	# event log (ring of two files, ~400 lines)
+	print > EV; fflush(EV)
+	if (++ev_lines >= 200) { close(EV); system("mv -f " EV " " EV ".1"); ev_lines = 0 }
+	# syslog: messages that repeat in bursts go through at most once per 10 s each
+	key = $0; sub(/^[0-9-]+ [0-9.-]+ /, "", key); sub(/[0-9]+/, "#", key)
+	if (key ~ /Failed to get chunk|No chunk received|Period time too large|PCM name:|Not enough frames|No chunks available|XRUN/) {
+		now = systime()
+		if (now - seen[key] < 10) { suppressed[key]++; next }
+		if (suppressed[key]) { print "(previous message repeated " suppressed[key] " times)"; suppressed[key] = 0 }
+		seen[key] = now
+	}
+	print; fflush()
+}
