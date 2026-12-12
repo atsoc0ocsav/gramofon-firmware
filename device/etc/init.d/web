@@ -1,0 +1,38 @@
+#!/bin/sh /etc/rc.common
+# Web server (uhttpd) and its ubus RPC backend (rpcd), each in a respawn loop.
+# Replaces Fon's init scripts for both, which hand their daemons to ideafixd (Fon's procd
+# stand-in). ideafixd is disabled because it also owns the hardware watchdog and resets the
+# board when Fon's other daemons are missing. Killing uhttpd makes the loop restart it,
+# which is how a changed /etc/httpd.conf is picked up.
+START=50
+STOP=50
+
+loop() { # loop <pidfile> <command...>
+	pidfile=$1; shift
+	(
+		trap 'exit 0' TERM
+		while :; do
+			"$@" </dev/null >/dev/null 2>&1
+			logger -t web "$1 exited; restarting in 2 s"
+			sleep 2
+		done
+	) &
+	echo $! > "$pidfile"
+}
+
+start() {
+	[ -f /var/run/web-rpcd.pid ] && kill -0 "$(cat /var/run/web-rpcd.pid)" 2>/dev/null ||
+		loop /var/run/web-rpcd.pid /sbin/rpcd
+	[ -f /var/run/web-uhttpd.pid ] && kill -0 "$(cat /var/run/web-uhttpd.pid)" 2>/dev/null ||
+		loop /var/run/web-uhttpd.pid /usr/sbin/uhttpd -f -h /www -r fonera -x /cgi-bin \
+			-u /api -U /var/run/ubus.sock -t 60 -T 30 -k 20 -A 1 -n 3 -N 100 -p 0.0.0.0:80
+}
+
+stop() {
+	for f in /var/run/web-uhttpd.pid /var/run/web-rpcd.pid; do
+		[ -f "$f" ] && kill "$(cat $f)" 2>/dev/null
+		rm -f "$f"
+	done
+	killall uhttpd rpcd 2>/dev/null
+	return 0
+}
