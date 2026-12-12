@@ -20,6 +20,9 @@ for zone in private wan; do
 	for txt in "$@"; do uci add_list mDNSResponder.$sec.txt="$txt"; done
 done
 uci commit mDNSResponder
-/etc/init.d/mDNSResponder restart >/dev/null 2>&1
-trap 'exit 0' TERM INT
-while :; do sleep 3600 & wait $!; done
+# mdns-sync stops responders with SIGINT (they ignore SIGTERM when started from a restart)
+/opt/gramofon/bin/mdns-sync force </dev/null >/dev/null 2>&1
+# The sleep must not inherit shairport-sync's stdout/stderr: an orphaned sleep holding that
+# pipe kept the init loop's logger, and so the whole loop, alive after a stop (2026-12-12).
+trap 'kill $s 2>/dev/null; exit 0' TERM INT
+while :; do sleep 3600 </dev/null >/dev/null 2>&1 & s=$!; wait $s; done

@@ -35,6 +35,12 @@ stop() {
 	for p in $(pidof dns-sd 2>/dev/null); do
 		grep -q /opt/airplay/bin/dns-sd /proc/$p/cmdline 2>/dev/null && kill "$p"
 	done
+	# a loop left by an older stop: its logger never saw EOF, so the loop never ended
+	for p in /proc/[0-9]*; do
+		case "$(tr '\0' ' ' < $p/cmdline 2>/dev/null)" in
+			"/bin/sh /etc/rc.common /etc/init.d/airplay "*) [ "${p#/proc/}" != $$ ] && kill -KILL "${p#/proc/}" 2>/dev/null;;
+		esac
+	done
 	return 0
 }
 
