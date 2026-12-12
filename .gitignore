@@ -1,0 +1,22 @@
+# Third-party source tarballs: fetched by build/fetch-sources.sh (hashes pinned there)
+build/*.tar.*
+build/*.asc
+
+# Build outputs dropped into the device tree by build/build-shairport.sh
+device/opt/airplay/bin/shairport-sync
+device/opt/airplay/share/alsa/
+device/opt/airplay/share/tone.wav
+
+# Flash dumps and board backups: they hold this unit's Wi-Fi keys, SSH host keys,
+# web password hash and Fon per-device credentials. Never commit them.
+dump/
+backups/
+*.bin
+
+# Serial console session (log of everything the board printed, command queue)
+.serial/
+
+# macOS / editor noise
+.DS_Store
+__pycache__/
+*.pyc
