@@ -65,8 +65,20 @@ above any rule that blocks traffic between the two networks.
    address as `GRAMOFON`. Optionally add a host alias `gramofon` under Firewall > Aliases.
 2. **mDNS repeater.** System > Firmware > Plugins: install `os-mdns-repeater`. Services >
    mDNS Repeater: enable it, select the `PHONES` and `IOT` interfaces, save.
-3. **Let mDNS reach the repeater.** On each of the two interfaces, pass UDP from that
-   interface's net to `224.0.0.251` port 5353 (skip if a broader rule already allows it).
+3. **Let mDNS reach the repeater.** The firewall filters packets as they arrive on an
+   interface, before the repeater sees them, so each side needs an inbound pass rule:
+
+    | Interface | Source | Destination | Protocol / port |
+    | --- | --- | --- | --- |
+    | `PHONES` | `PHONES net` | `224.0.0.251` (single host) | UDP, destination port 5353, source port any |
+    | `IOT` | `gramofon` (or `IOT net`) | `224.0.0.251` (single host) | UDP, destination port 5353, source port any |
+
+    Phones send their queries from `PHONES net`, and the Gramofon answers by multicast from its
+    own address. Using `gramofon` rather than `IOT net` as the source on the `IOT` side means
+    only the Gramofon's announcements are repeated to the phones, so the other IoT devices
+    stay invisible from `PHONES`. Leave the source port as any: mDNS clients do not always
+    send from 5353. The repeater's own outgoing copies need no rule. Skip a row if a broader
+    rule already allows it.
 4. **Rules on the `PHONES` interface** (source `PHONES net`, destination `gramofon`):
     - TCP, destination port 5000 (AirPlay)
     - UDP, destination ports 6001 to 6010 (AirPlay)
