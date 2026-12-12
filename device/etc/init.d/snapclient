@@ -1,0 +1,44 @@
+#!/bin/sh /etc/rc.common
+# Snapcast client: plays the stream of a snapserver (the Spotify relay) on the DAC.
+# Server address in uci gramofon.main.snapcast_server; empty or unset = not started.
+# The PCM (hw:0,0) is exclusive, so shairport-sync stops this service while an AirPlay
+# session plays and starts it again afterwards (run_this_before/after_play in its config).
+START=96
+STOP=10
+BIN=/opt/snapcast/bin/snapclient
+LOOPPID=/var/run/snapclient-loop.pid
+
+start() {
+	SERVER=$(uci -q get gramofon.main.snapcast_server)
+	[ -n "$SERVER" ] && [ -x "$BIN" ] || return 0
+	[ -f "$LOOPPID" ] && kill -0 "$(cat $LOOPPID)" 2>/dev/null && return 0
+	export ALSA_CONFIG_DIR=/opt/airplay/share/alsa
+	(
+		trap 'exit 0' TERM
+		while :; do
+			# "default" is ALSA's plug device on card 0, which converts the S16 stream to the S32
+			# the ath79-i2s PCM needs; snapclient only accepts names from its own --list
+			"$BIN" --host "$SERVER" --port 1704 --soundcard default --hostID gramofon \
+				--logsink stderr --logfilter '*:notice' </dev/null 2>&1 | logger -t snapclient
+			logger -t snapclient "snapclient exited; restarting in 5 s"
+			sleep 5 </dev/null >/dev/null 2>&1
+		done
+	) </dev/null >/dev/null 2>&1 &
+	echo $! > "$LOOPPID"
+}
+
+stop() {
+	[ -f "$LOOPPID" ] && kill "$(cat $LOOPPID)" 2>/dev/null
+	rm -f "$LOOPPID"
+	killall snapclient 2>/dev/null
+	sleep 1
+	killall -9 snapclient 2>/dev/null
+	return 0
+}
+
+# rc.common's restart() runs `trap '' TERM` before start, so every daemon started by a
+# restart would inherit SIGTERM as ignored and outlive the next stop (seen 2026-12-12).
+restart() {
+	stop "$@"
+	start "$@"
+}

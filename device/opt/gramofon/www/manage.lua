@@ -542,10 +542,13 @@ local function post(f)
 		os.execute("/etc/init.d/airplay stop >/dev/null 2>&1")
 		return { ok = true, message = "AirPlay stopped" }
 	elseif a == "tone" then
-		-- AirPlay holds the sound card, so pause it around the tone (this drops any stream)
+		-- AirPlay and Snapcast hold the sound card, so pause them around the tone (this drops any stream)
 		local was = cmd("pidof shairport-sync") ~= ""
+		local snap = cmd("pidof snapclient") ~= ""
 		if was then os.execute("/etc/init.d/airplay stop >/dev/null 2>&1") end
+		if snap then os.execute("/etc/init.d/snapclient stop >/dev/null 2>&1") end
 		local rc = os.execute("aplay -q -D plughw:0,0 /opt/airplay/share/tone.wav >/dev/null 2>&1")
+		if snap then os.execute("/etc/init.d/snapclient start >/dev/null 2>&1") end
 		if was then os.execute("/etc/init.d/airplay start >/dev/null 2>&1") end
 		if rc ~= 0 then return { ok = false, error = "aplay failed (exit " .. tostring(rc) .. ")" } end
 		return { ok = true, message = "Played a 3 s 440 Hz tone at -30 dBFS" .. (was and "; AirPlay restarted" or "") }
