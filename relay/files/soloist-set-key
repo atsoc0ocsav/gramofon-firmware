@@ -1,0 +1,55 @@
+#!/bin/bash
+# soloist-set-key: store a Spotify Soloist API key on this container and restart Soloist.
+#
+# Usage, as root from an interactive terminal (for example `ssh -t root@<container> soloist-set-key`):
+#   soloist-set-key
+#
+# Use it for the first key and to replace a key later. The key is typed at a hidden prompt, so it
+# never shows on screen or lands in a shell history or a command line. It is saved to
+# /etc/soloist/soloist.env (owner root, group soloist, mode 0640), which the soloist user service
+# reads when it starts.
+set -euo pipefail
+
+ENV_FILE=/etc/soloist/soloist.env
+SERVICE_USER=soloist
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this as root." >&2
+  exit 1
+fi
+if [ ! -t 0 ]; then
+  echo "This needs a terminal to prompt for the key. Over SSH, connect with 'ssh -t'." >&2
+  exit 1
+fi
+
+read -rsp "Soloist API key (input hidden): " key
+echo
+if [ -z "$key" ]; then
+  echo "No key entered; nothing changed." >&2
+  exit 1
+fi
+
+# Write the new key to a temporary file in the same folder, then move it over the old one,
+# so an interrupted run never leaves a half-written key behind.
+umask 027
+tmp=$(mktemp "$ENV_FILE.XXXXXX")
+printf 'SOLOIST_API_KEY=%s\n' "$key" > "$tmp"
+unset key
+chown "root:$SERVICE_USER" "$tmp"
+chmod 640 "$tmp"
+mv "$tmp" "$ENV_FILE"
+echo "Key saved to $ENV_FILE."
+
+# Soloist runs as a systemd user service of the soloist user, so restart it as that user.
+uid=$(id -u "$SERVICE_USER")
+as_soloist() { runuser -u "$SERVICE_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" "$@"; }
+
+as_soloist systemctl --user restart soloist.service
+sleep 3
+if as_soloist systemctl --user is-active --quiet soloist.service; then
+  echo "Soloist restarted and running. Pick it in the Spotify app's device list."
+else
+  echo "Soloist is not running. Its last log lines:" >&2
+  journalctl --no-pager -n 20 _SYSTEMD_USER_UNIT=soloist.service >&2 || true
+  exit 1
+fi
