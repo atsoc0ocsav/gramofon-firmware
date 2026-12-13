@@ -1,21 +1,10 @@
 # Gramofon revived
 
-Turns a **Fon Gramofon (FON2415)**, a 2014 Wi-Fi music streamer whose Spotify Connect and cloud
-services are dead, into a working **AirPlay receiver** with SSH access and a local management
-page. It keeps Fon's stock Linux kernel, because that kernel carries the only existing driver
-for the board's audio path, and replaces the userland services with current, statically
-linked builds.
+Turns a **Fon Gramofon (FON2415)**, a 2014 Wi-Fi music streamer whose Spotify Connect and cloud services are dead, into a working **AirPlay receiver** with SSH access and a local management page. It keeps Fon's stock Linux kernel, because that kernel carries the only existing driver for the board's audio path, and replaces the userland services with current, statically linked builds.
 
-Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's
-unit. Spotify plays through a relay: [docs/soloist-relay.md](docs/soloist-relay.md) runs
-Spotify's official Soloist receiver on a small x86_64 container and sends its audio to the
-Gramofon with Snapcast (FLAC over TCP); the Gramofon runs a static snapclient.
+Status (December 2026): AirPlay, SSH, the management page, LED and clock work on the author's unit. Spotify plays through a relay: [docs/soloist-relay.md](docs/soloist-relay.md) runs Spotify's official Soloist receiver on a small x86_64 container and sends its audio to the Gramofon with Snapcast (FLAC over TCP); the Gramofon runs a static snapclient.
 
-Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor
-decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts
-created after an unstated cutoff (`error audio key 0 1`), for every librespot version and with
-no known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)),
-and it took most of the free flash. The build scripts and patches are in that tag.
+Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts created after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)), and it took most of the free flash. The build scripts and patches are in that tag.
 
 ## Hardware
 
@@ -40,27 +29,19 @@ and it took most of the free flash. The build scripts and patches are in that ta
 | `wdfeed` | init script | feeds the hardware watchdog (replaces Fon's `ideafixd`) |
 | `dns-sd` shim | shell | registers AirPlay with Fon's mDNSResponder, whose client library is broken |
 
-Fon daemons disabled (not deleted): `ledd`, `buttond`, `anetd`, `wifid`, `configurator`
-(remote firmware upgrade), `inetcheckd`, `ideafixd`, `audiod`, `freecwmp2` (TR-069 remote
-management), `hotspotd`.
+Fon daemons disabled (not deleted): `ledd`, `buttond`, `anetd`, `wifid`, `configurator` (remote firmware upgrade), `inetcheckd`, `ideafixd`, `audiod`, `freecwmp2` (TR-069 remote management), `hotspotd`.
 
 ## Management page
 
-`http://<device>/cgi-bin/manage`, HTTP basic auth (`/etc/httpd.conf`). On a fresh install the
-device answers on `192.168.10.1` over its own access point and its LAN port; that "rescue"
-network stays up even when the home Wi-Fi settings are wrong.
+`http://<device>/cgi-bin/manage`, HTTP basic auth (`/etc/httpd.conf`). On a fresh install the device answers on `192.168.10.1` over its own access point and its LAN port; that "rescue" network stays up even when the home Wi-Fi settings are wrong.
 
-- Network changes (home Wi-Fi, wired/Wi-Fi addressing, rescue network) are applied by
-  `net-apply` and **rolled back after 120 s unless you click "Keep these settings"**, so a
-  mistake cannot lock you out.
-- CSRF protection is a per-boot token embedded in the page plus a same-host Referer check.
-  This uhttpd does not pass custom request headers to CGI, so a header check does not work.
+- Network changes (home Wi-Fi, wired/Wi-Fi addressing, rescue network) are applied by `net-apply` and **rolled back after 120 s unless you click "Keep these settings"**, so a mistake cannot lock you out.
+- CSRF protection is a per-boot token embedded in the page plus a same-host Referer check. This uhttpd does not pass custom request headers to CGI, so a header check does not work.
 - Wi-Fi passwords are never sent back to the browser.
 
 ### LED
 
-The LED is three on/off GPIO lines, so it cannot be dimmed (and the 100 Hz kernel tick makes
-software PWM flicker).
+The LED is three on/off GPIO lines, so it cannot be dimmed (and the 100 Hz kernel tick makes software PWM flicker).
 
 | Colour | Meaning |
 | --- | --- |
@@ -71,8 +52,7 @@ software PWM flicker).
 
 ### Button
 
-Measured from the script's own press timestamp (never the kernel's `SEEN`), so stray events
-at boot cannot trigger anything.
+Measured from the script's own press timestamp (never the kernel's `SEEN`), so stray events at boot cannot trigger anything.
 
 | Hold | Action |
 | --- | --- |
@@ -103,99 +83,55 @@ build/build-snapclient.sh         # libFLAC + snapclient (needs build-shairport.
 python3 tools/make-tone.py        # device/opt/airplay/share/tone.wav
 ```
 
-zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that run on the 2014
-kernel. `zig objcopy` cannot strip big-endian ELF; the scripts use `llvm-strip`.
+zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that run on the 2014 kernel. `zig objcopy` cannot strip big-endian ELF; the scripts use `llvm-strip`.
 
 ## Install
 
 1. Get a root shell: serial console (see [Serial console](#serial-console)), press Enter.
 2. Back up the whole flash first (`tools/flash/`); keep the `art` partition (Wi-Fi calibration).
-3. Install SSH (`install/install-ssh.sh`), then copy the `device/` tree and run
-   `install/install-gramofon.sh` on the board (`scp -O`: dropbear has no SFTP).
-4. Create `/etc/httpd.conf` with `/cgi-bin/manage:admin:<md5crypt hash>`
-   (`openssl passwd -1`).
+3. Install SSH (`install/install-ssh.sh`), then copy the `device/` tree and run `install/install-gramofon.sh` on the board (`scp -O`: dropbear has no SFTP).
+4. Create `/etc/httpd.conf` with `/cgi-bin/manage:admin:<md5crypt hash>` (`openssl passwd -1`).
 
 ## Serial console
 
-The board only boots if the adapter's RXD wire is attached to the TX pin **after** power-on:
-that pin is a boot strap, and the adapter's pull-up (even through 4.7 kOhm) stops the boot.
-For the same reason, do not reboot with that wire attached.
+The board only boots if the adapter's RXD wire is attached to the TX pin **after** power-on: that pin is a boot strap, and the adapter's pull-up (even through 4.7 kOhm) stops the boot. For the same reason, do not reboot with that wire attached.
 
-A CH341A in UART mode enumerates as USB `1a86:5523`, which macOS binds no driver to.
-`tools/serial/console_ch341.py` drives it directly through libusb
-(`uv run --with pyusb tools/serial/console_ch341.py 115200`), logs to `.serial/console.log`
-and sends whatever is appended to `.serial/tx.txt`; `tools/serial/run.py '<cmd>'` sends one
-command and prints the reply.
+A CH341A in UART mode enumerates as USB `1a86:5523`, which macOS binds no driver to. `tools/serial/console_ch341.py` drives it directly through libusb (`uv run --with pyusb tools/serial/console_ch341.py 115200`), logs to `.serial/console.log` and sends whatever is appended to `.serial/tx.txt`; `tools/serial/run.py '<cmd>'` sends one command and prints the reply.
 
 ## Traps worth knowing
 
-- **Fon's `ideafixd` is its procd stand-in and holds `/dev/watchdog`.** It stops feeding the
-  watchdog when Fon's other daemons disappear, so disabling them without replacing it gives a
-  silent reset loop. It also launches the services whose init scripts use `procd_*`
-  (uhttpd, rpcd, dnsmasqhelper, mdnshelper): with it gone they no longer start, so
-  `/etc/init.d/web` runs uhttpd and rpcd itself. The stock `/etc/init.d/watchdog` cannot take
-  over the watchdog (`/sbin/watchdog` is missing, BusyBox has no applet).
-- `busybox ps` truncates command lines; read `/proc/<pid>/cmdline` before copying a daemon's
-  arguments (uhttpd's listen address was cut off).
-- The stock mDNSResponder init script reads its interface lists with `config_list_foreach`,
-  so they must be uci lists (`add_list`); a plain `uci set` silently stops the responder.
-- SSH is key-only (password authentication is compiled out of dropbear). Keys can be added
-  and removed on the page (Device tab) or in `/root/.ssh/authorized_keys`.
-- `uhttpd -m` hashes with an empty salt; `mkhash` (`player/mkhash.c`) makes a salted MD5-crypt
-  from stdin. uhttpd only reads `/etc/httpd.conf` at start, and kills a CGI's children when
-  the response ends, so the page restarts it through `start-stop-daemon -b`.
-- `/usr/lib/libdns_sd.so` points into Fon's build tree, and mDNSResponder runs in
-  static-file mode with no client socket; services are uci `*-service` sections.
-- Unused Wi-Fi sections have the type `wifi-iface-off`; the client section becomes
-  `wifi-iface` when configured.
-- The access point stays up while the Wi-Fi client fails to associate, and follows the
-  client's channel (one radio).
+- **Fon's `ideafixd` is its procd stand-in and holds `/dev/watchdog`.** It stops feeding the watchdog when Fon's other daemons disappear, so disabling them without replacing it gives a silent reset loop. It also launches the services whose init scripts use `procd_*` (uhttpd, rpcd, dnsmasqhelper, mdnshelper): with it gone they no longer start, so `/etc/init.d/web` runs uhttpd and rpcd itself. The stock `/etc/init.d/watchdog` cannot take over the watchdog (`/sbin/watchdog` is missing, BusyBox has no applet).
+- `busybox ps` truncates command lines; read `/proc/<pid>/cmdline` before copying a daemon's arguments (uhttpd's listen address was cut off).
+- The stock mDNSResponder init script reads its interface lists with `config_list_foreach`, so they must be uci lists (`add_list`); a plain `uci set` silently stops the responder.
+- SSH is key-only (password authentication is compiled out of dropbear). Keys can be added and removed on the page (Device tab) or in `/root/.ssh/authorized_keys`.
+- `uhttpd -m` hashes with an empty salt; `mkhash` (`player/mkhash.c`) makes a salted MD5-crypt from stdin. uhttpd only reads `/etc/httpd.conf` at start, and kills a CGI's children when the response ends, so the page restarts it through `start-stop-daemon -b`.
+- `/usr/lib/libdns_sd.so` points into Fon's build tree, and mDNSResponder runs in static-file mode with no client socket; services are uci `*-service` sections.
+- Unused Wi-Fi sections have the type `wifi-iface-off`; the client section becomes `wifi-iface` when configured.
+- The access point stays up while the Wi-Fi client fails to associate, and follows the client's channel (one radio).
 - shairport-sync exits on some stream errors, so its init script respawns it.
-- **Every DHCP renewal deleted the kernel's default route** while netifd kept listing it, so the
-  Gramofon lost everything beyond its own subnet at each renewal (every 30 min on the author's
-  IoT network); a Snapcast stream then stalled and the client fell into an ALSA reopen loop
-  (crackle, blue LED). `/lib/netifd/dhcp.script` now drops renewals that change nothing;
-  `gramofond` still re-adds a missing route within 2 s as a safety net.
-- Fon's `rc.common` `restart()` runs `trap '' TERM` before `start`, so a daemon started by a
-  restart inherits SIGTERM as ignored and survives the next `stop`. The Gramofon init
-  scripts override `restart()`; mDNSResponder is stopped with SIGINT.
+- **Every DHCP renewal deleted the kernel's default route** while netifd kept listing it, so the Gramofon lost everything beyond its own subnet at each renewal (every 30 min on the author's IoT network); a Snapcast stream then stalled and the client fell into an ALSA reopen loop (crackle, blue LED). `/lib/netifd/dhcp.script` now drops renewals that change nothing; `gramofond` still re-adds a missing route within 2 s as a safety net.
+- Fon's `rc.common` `restart()` runs `trap '' TERM` before `start`, so a daemon started by a restart inherits SIGTERM as ignored and survives the next `stop`. The Gramofon init scripts override `restart()`; mDNSResponder is stopped with SIGINT.
 
 ## Networks
 
-To run the Gramofon on a different VLAN or subnet from the phones (an IoT network, for
-example), see [docs/networking.md](docs/networking.md): the mDNS repeater, the ports in each
-direction and an OPNsense walk-through.
-For the Spotify relay's flows (container, Gramofon, phones), see
-[docs/soloist-relay.md](docs/soloist-relay.md#network).
+To run the Gramofon on a different VLAN or subnet from the phones (an IoT network, for example), see [docs/networking.md](docs/networking.md): the mDNS repeater, the ports in each direction and an OPNsense walk-through. For the Spotify relay's flows (container, Gramofon, phones), see [docs/soloist-relay.md](docs/soloist-relay.md#network).
 
 ## Roadmap
 
-- **Slim read-only image**: rebuild the squashfs without Fon's unused stack (Python 2.7,
-  GStreamer, GLib, libxml2, mopidy, the old web UI, hotspot), keeping the stock kernel, to
-  free several MB for the writable overlay (about 0.8 MB free now). Needs a reflash of the
-  firmware partition; keep a full flash backup and serial access ready.
-- **Current kernel**: a full OpenWrt port needs a device tree and a port of the
-  `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
+- **Slim read-only image**: rebuild the squashfs without Fon's unused stack (Python 2.7, GStreamer, GLib, libxml2, mopidy, the old web UI, hotspot), keeping the stock kernel, to free several MB for the writable overlay (about 2.2 MB free now). Needs a reflash of the firmware partition; keep a full flash backup and serial access ready.
+- **Cast from the YouTube and YouTube Music apps**: run a YouTube cast receiver on the relay next to Soloist (for example [yt-cast-receiver](https://github.com/patrickkfkan/yt-cast-receiver), the Node.js library behind Volumio's [YouTube Cast Receiver](https://github.com/patrickkfkan/volumio-ytcr) plugin), play the audio of the cast video into the same PipeWire sink, and let Snapcast carry it to the Gramofon. The phone finds the receiver over DIAL (SSDP, UDP 1900 to 239.255.255.250), so across VLANs the router has to repeat SSDP as well as mDNS. It is an unofficial protocol that YouTube changes from time to time, so expect breakage between updates.
+- **Current kernel**: a full OpenWrt port needs a device tree and a port of the `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
 
 ## Licence
 
-This work is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-(full text in [LICENSE](LICENSE), summary and exceptions in [NOTICE](NOTICE)). It is
-source-available, not OSI open source.
+This work is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (full text in [LICENSE](LICENSE), summary and exceptions in [NOTICE](NOTICE)). It is source-available, not OSI open source.
 
 - **Allowed:** use, copy, modify and share it for non-commercial purposes.
 - **Required:** credit the author, and release adaptations under the same licence.
-- **Not allowed without written permission:** commercial use, including selling devices,
-  firmware or services built on it.
+- **Not allowed without written permission:** commercial use, including selling devices, firmware or services built on it.
 
-Two files derived from third-party code keep their original licence:
-`device/lib/netifd/dhcp.script` (OpenWrt, GPL-2.0-only) and
-`patches/snapcast-0.31.0-gramofon.patch` (Snapcast, GPL-3.0-or-later).
+Two files derived from third-party code keep their original licence: `device/lib/netifd/dhcp.script` (OpenWrt, GPL-2.0-only) and `patches/snapcast-0.31.0-gramofon.patch` (Snapcast, GPL-3.0-or-later).
 
 ## Third-party software
 
-Built from upstream sources (fetched by `build/fetch-sources.sh`, not vendored):
-shairport-sync (MIT), FFmpeg (LGPL-2.1+), alsa-lib (LGPL-2.1+), mbedtls (Apache-2.0),
-popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style), Snapcast (GPL-3.0+), libFLAC
-(BSD-3-Clause), Boost headers (BSL-1.0). Distributing the binaries carries
-those licences' obligations.
+Built from upstream sources (fetched by `build/fetch-sources.sh`, not vendored): shairport-sync (MIT), FFmpeg (LGPL-2.1+), alsa-lib (LGPL-2.1+), mbedtls (Apache-2.0), popt (MIT), libconfig (LGPL-2.1+), dropbear (MIT-style), Snapcast (GPL-3.0+), libFLAC (BSD-3-Clause), Boost headers (BSL-1.0). Distributing the binaries carries those licences' obligations.
