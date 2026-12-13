@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# OpenWrt netifd DHCP script as shipped in the Gramofon's stock firmware, with one change marked
+# "Gramofon:" below.
 [ -z "$1" ] && echo "Error: should be run by udhcpc" && exit 1
 
 . /lib/functions.sh

@@ -1,0 +1,19 @@
+Gramofon revived
+Copyright (c) 2026 Vasco Craveiro Costa
+
+Licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International licence (CC BY-NC-SA 4.0). Summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+You may use, share and adapt this work for non-commercial purposes, with
+attribution, and you must distribute adaptations under this same licence.
+Commercial use, including selling devices, firmware or services built on it,
+is not permitted without written permission from the copyright holder.
+
+Exceptions (files derived from third-party code keep that code's licence):
+- device/lib/netifd/dhcp.script: modified from OpenWrt's netifd DHCP script,
+  GPL-2.0-only.
+- patches/snapcast-0.31.0-gramofon.patch: a change to Snapcast, GPL-3.0-or-later.
+
+Third-party software built by the scripts in build/ is fetched from upstream and
+is not part of this repository; see README.md for the list and their licences.
+Spotify Soloist is not redistributed: provision-ct.sh downloads it from Spotify.

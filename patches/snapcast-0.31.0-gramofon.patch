@@ -1,3 +1,7 @@
+SPDX-License-Identifier: GPL-3.0-or-later
+Snapcast 0.31.0, client-only build for the Gramofon: no OpenSSL (only the server's JWT
+code uses it), and NO_VOLUME_SCRIPT to drop the Boost.Process script mixer.
+
 diff -ru -x b snapcast-0.31.0/CMakeLists.txt ../snapcast-0.31.0/CMakeLists.txt
 --- a/CMakeLists.txt	2025-01-23 10:05:12
 +++ b/CMakeLists.txt	2026-12-12 14:31:37
