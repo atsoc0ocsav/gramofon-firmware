@@ -6,6 +6,46 @@ Status (December 2026): AirPlay, SSH, the management page, LED and clock work on
 
 Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts created after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)), and it took most of the free flash. The build scripts and patches are in that tag.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph clients["Phones and computers"]
+    ios["iPhone or Mac<br/>AirPlay"]
+    app["Spotify app"]
+    laptop["Laptop<br/>browser, SSH"]
+  end
+  cloud[("Spotify")]
+  subgraph relay["Relay container: x86_64, Debian 13"]
+    soloist["Spotify Soloist<br/>Spotify Connect receiver"]
+    fifo["PipeWire fifo sink"]
+    snapserver["snapserver 0.31<br/>FLAC, 3 s buffer"]
+    soloist --> fifo --> snapserver
+  end
+  subgraph gramofon["Gramofon FON2415: stock Linux 3.3.8 kernel"]
+    shairport["shairport-sync 5.8<br/>AirPlay 1"]
+    snapclient["snapclient 0.31"]
+    page["uhttpd + Lua<br/>management page"]
+    ssh["dropbear SSH<br/>keys only"]
+    gramofond["gramofond<br/>LED, button, NTP,<br/>mDNS, rescue AP"]
+    alsa["ALSA hw:0,0<br/>stock ath79-i2s driver"]
+    shairport --> alsa
+    snapclient --> alsa
+    shairport -. "stops it during<br/>an AirPlay session" .-> snapclient
+  end
+  dac["AK4430 DAC<br/>3.5 mm line out"]
+  amp["Amplifier"]
+  app -- "Spotify Connect" --> soloist
+  soloist <-- "HTTPS" --> cloud
+  snapserver -- "TCP 1704" --> snapclient
+  ios -- "TCP 5000, UDP 6001-6010" --> shairport
+  laptop -- "HTTP 80" --> page
+  laptop -- "TCP 22" --> ssh
+  alsa --> dac --> amp
+```
+
+AirPlay goes straight from the phone to the Gramofon. Spotify goes through the relay, because Spotify's receiver does not run on MIPS (see [docs/soloist-relay.md](docs/soloist-relay.md)). The phone finds both receivers over mDNS; when the Gramofon or the relay sits on a different VLAN from the phones, the router repeats mDNS and passes the ports shown (see [docs/networking.md](docs/networking.md)). How the design got here is in [docs/development.md](docs/development.md).
+
 ## Hardware
 
 | Part | Detail |
@@ -14,7 +54,7 @@ Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0
 | RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit; some listings say 8 MB) |
 | Audio | AKM AK4430 DAC on the SoC's I2S port, 3.5 mm line out |
 | Ports | 2x 10/100 Ethernet (WAN `eth0`, LAN `eth1`), one button, one RGB LED |
-| Serial | 4-pin row next to the square pad: VCC, GND, RX, TX, 115200 8N1, 3.3 V |
+| Serial | 4-pin row on the solder side (J2), 115200 8N1, 3.3 V; see [Serial console](#serial-console) |
 | Stock firmware | Fon "Coccinellidae" 1.2.26 (OpenWrt ar71xx, Linux 3.3.8, uClibc 0.9.33, BusyBox 1.19.4), root shell on the serial console without a password |
 
 ## What it installs
@@ -68,7 +108,11 @@ Powering on with the button held is the bootloader's own recovery and is untouch
 build/      build scripts (zig cross-compiler, static musl, soft-float MIPS32r2) and fetch-sources.sh
 device/     files as they land on the board (/etc, /opt); build outputs are gitignored
 install/    on-board install scripts
-tools/      serial console (CH341 over libusb), flash dump helpers, test-tone generator
+tools/      serial console (CH341 over libusb), flash dump helpers, test-tone generator, stream metrics
+relay/      Spotify Soloist + snapserver container (Proxmox LXC) and its provisioning
+patches/    source patches applied by the build scripts (Snapcast)
+player/     small C helpers for the board (mkhash: salted MD5-crypt for the page password)
+docs/       networking, the Spotify relay, how this was built, board photos
 ```
 
 ## Build
@@ -94,9 +138,28 @@ zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that ru
 
 ## Serial console
 
+The UART is the 4-pin row of through-holes on the solder side, silkscreen J2, next to the flash chip. Count from the square pad:
+
+| Pin | Signal | Connect to the adapter |
+| --- | --- | --- |
+| 1 (square pad) | VCC, 3.3 V | nothing (the board has its own supply) |
+| 2 | GND | GND |
+| 3 | RX (board input) | TXD |
+| 4 | TX (board output) | RXD, through a 1 to 10 kOhm resistor (4.7 kOhm used), **only after power-on** |
+
+115200 8N1, 3.3 V logic. Use a 3.3 V adapter or a CH341A set to 3.3 V; 5 V on the data lines can damage the SoC.
+
+![Serial header pinout](docs/images/serial-header-pinout.jpg)
+
+![Solder side, serial header marked](docs/images/board-solder-side.jpg)
+
+![Test setup: CH341A with clip leads on the header](docs/images/serial-test-setup.jpg)
+
 The board only boots if the adapter's RXD wire is attached to the TX pin **after** power-on: that pin is a boot strap, and the adapter's pull-up (even through 4.7 kOhm) stops the boot. For the same reason, do not reboot with that wire attached.
 
 A CH341A in UART mode enumerates as USB `1a86:5523`, which macOS binds no driver to. `tools/serial/console_ch341.py` drives it directly through libusb (`uv run --with pyusb tools/serial/console_ch341.py 115200`), logs to `.serial/console.log` and sends whatever is appended to `.serial/tx.txt`; `tools/serial/run.py '<cmd>'` sends one command and prints the reply.
+
+More board photos: [component side](docs/images/board-component-side.jpg), [component side, upper half](docs/images/board-component-side-top.jpg).
 
 ## Traps worth knowing
 
