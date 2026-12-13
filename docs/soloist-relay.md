@@ -80,20 +80,29 @@ The phone sees a Spotify Connect device (named `Beomaster` in the author's setup
 | `build/build-snapclient.sh` | Static MIPS snapclient 0.31.0 for the Gramofon (libFLAC, ALSA; patched to drop OpenSSL and the script mixer) |
 | `device/etc/init.d/snapclient` | Runs it on the Gramofon when `gramofon.main.snapcast_server` is set |
 | `relay/files/soloist.service` | systemd user unit for Soloist, reading the API key from `/etc/soloist/soloist.env` |
-| `relay/files/soloist-set-key` | Prompts for the Soloist API key without echoing it, saves it to `/etc/soloist/soloist.env` and restarts Soloist (installed as `/usr/local/sbin/soloist-set-key`) |
 
 ## Setup
 
 1. Create the container (on the Proxmox host): `CT_IP=<address> CT_GW=<gateway> SSH_KEY_FILE=<your .pub> bash proxmox-create-ct.sh`.
 2. Provision it (from this directory): `GRAMOFON=<gramofon address> ./provision-ct.sh root@<container> [ssh options]`.
-3. Give Soloist its API key:
-    1. Generate a **Spotify Soloist API key** in the Spotify for Developers dashboard. It belongs to the account that generated it.
-    2. Run the helper on the container: `ssh -t root@<container> soloist-set-key` (`-t` gives it a terminal to prompt in).
-    3. Paste the key at the prompt and press Enter. The prompt does not echo it, so it never appears on screen, in a shell history or in a command line.
+3. Generate a **Spotify Soloist API key** in the Spotify for Developers dashboard (it belongs to the account that generated it), then store it on the container and restart Soloist:
 
-    `soloist-set-key` (installed by `provision-ct.sh`, source in `relay/files/soloist-set-key`) saves the key to `/etc/soloist/soloist.env` (owner root, group `soloist`, mode 0640), restarts Soloist and reports whether it came back up. Run it the same way to replace the key later.
+    ```sh
+    ssh root@<container>
 
-    Soloist only accepts the key as a command-line option (`--api-key`), so it is visible in the container's own process list. Do not paste the output of `ps` or `top` from the container anywhere.
+    # prompt for the key without echoing it, so it stays out of the screen and the shell history
+    read -rsp "Soloist API key: " KEY; echo
+
+    # the file already exists (root:soloist, mode 0640), so overwriting it keeps those permissions
+    printf 'SOLOIST_API_KEY=%s\n' "$KEY" > /etc/soloist/soloist.env
+    unset KEY
+
+    # Soloist is a user service of the soloist user
+    systemctl --user -M soloist@ restart soloist
+    systemctl --user -M soloist@ is-active soloist    # "active" when it is running
+    ```
+
+    Run the same commands to replace the key later. Soloist only accepts the key as a command-line option (`--api-key`), so it is visible in the container's own process list, and in `systemctl status soloist`; do not paste the output of either anywhere.
 4. In the Spotify app, open the device picker and choose the Soloist device. The first pairing uses local discovery (mDNS plus an HTTP call from the phone to the container), so the phone must be able to reach it, see below.
 
 ## Stream quality

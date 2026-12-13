@@ -6,8 +6,7 @@
 # Run from this directory, with the Gramofon's address (for the fallback AirPlay sink):
 #   GRAMOFON=192.168.30.112 ./provision-ct.sh root@relay.example [ssh options...]
 # Idempotent. Downloads Soloist from Spotify's CDN on the container itself, because the
-# binaries may not be redistributed. The API key is set afterwards with soloist-set-key
-# (installed here; see docs/soloist-relay.md).
+# binaries may not be redistributed. The API key is written separately (docs/soloist-relay.md, Setup).
 set -euo pipefail
 HOST=${1:?usage: GRAMOFON=<address> $0 user@host [ssh options]}; shift
 : "${GRAMOFON:?set GRAMOFON to the address or name of the Gramofon}"
@@ -18,7 +17,7 @@ sed "s/@GRAMOFON@/$GRAMOFON/g" "$DIR/files/50-raop-gramofon.conf" > "$RAOP"
 
 scp -q "$@" "$RAOP" "$HOST:/tmp/50-raop-gramofon.conf"
 scp -q "$@" "$DIR/files/60-snapcast-fifo.conf" "$DIR/files/soloist.service" \
-  "$DIR/files/snapserver.conf" "$DIR/files/soloist-set-key" "$HOST:/tmp/"
+  "$DIR/files/snapserver.conf" "$HOST:/tmp/"
 # shellcheck disable=SC2029
 ssh "$@" "$HOST" 'bash -s' <<'EOF'
 set -euo pipefail
@@ -59,7 +58,6 @@ install -m 644 /tmp/snapserver.conf /etc/snapserver.conf && rm -f /tmp/snapserve
 # API key file: root writes it, the service reads it through the group
 install -d -m 750 -o root -g soloist /etc/soloist
 [ -f /etc/soloist/soloist.env ] || install -m 640 -o root -g soloist /dev/null /etc/soloist/soloist.env
-install -m 755 /tmp/soloist-set-key /usr/local/sbin/soloist-set-key && rm -f /tmp/soloist-set-key
 
 # Soloist itself; a newer build replaces an older one (exit code 10 = build expired)
 curl -fsSL -o /tmp/soloist.tar.gz https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz
@@ -85,5 +83,5 @@ systemctl enable --now snapserver >/dev/null 2>&1; systemctl restart snapserver;
 ss -ltn | grep -q ':1704 ' && say "snapserver listening on 1704" || say "snapserver NOT listening"
 $R systemctl --user restart soloist.service || true
 $R systemctl --user is-active soloist.service >/dev/null && say "soloist running" ||
-  say "soloist not running (no API key yet? run: ssh -t <this container> soloist-set-key)"
+  say "soloist not running (no API key yet in /etc/soloist/soloist.env?)"
 EOF
