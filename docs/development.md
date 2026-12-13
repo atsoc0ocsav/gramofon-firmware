@@ -8,7 +8,18 @@ The unit had come from an ISP as a Wi-Fi access point. The goal was to feed a Ba
 
 ## Reading the board
 
-Photos of both sides and the chip markings gave the parts list in the README. Two findings shaped everything after:
+Photos of both sides and the chip markings gave this parts list:
+
+| Part | Detail |
+| --- | --- |
+| SoC | Atheros AR9341 (MIPS 74Kc, 533 MHz, big-endian, **no FPU**), 2.4 GHz 2x2 Wi-Fi |
+| RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit, [datasheet](https://www.mxic.com.tw/Lists/Datasheet/Attachments/9173/MX25L12835F,%203V,%20128Mb,%20v1.7.pdf); some listings say 8 MB) |
+| Audio | AKM AK4430 DAC on the SoC's I2S port, 3.5 mm line out |
+| Ports | 2x 10/100 Ethernet (WAN `eth0`, LAN `eth1`), one button, one RGB LED |
+| Serial | 4-pin row on the solder side (J2), 115200 8N1, 3.3 V; see [Serial console](../README.md#serial-console) in the README |
+| Stock firmware | Fon "Coccinellidae" 1.2.26 (OpenWrt ar71xx, Linux 3.3.8, uClibc 0.9.33, BusyBox 1.19.4), root shell on the serial console without a password |
+
+Two findings shaped everything after:
 
 - **The flash is 16 MB** (Macronix MX25L12835F), not the 8 MB in the public device databases, so space was less tight than feared.
 - **The audio path is the SoC's I2S port wired straight into an AKM AK4430 DAC**, which is pin-configured and has no control bus. There is no USB audio chip. Mainline Linux and OpenWrt's `ath79` target have no AR934x I2S driver, so a current OpenWrt image would boot but have no sound.

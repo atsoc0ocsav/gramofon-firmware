@@ -6,22 +6,28 @@ Status (December 2026): AirPlay, SSH, the management page, LED and clock work on
 
 Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0 with a Tremor decoder). It was removed: Spotify refuses librespot the audio decryption keys for accounts created after an unstated cutoff (`error audio key 0 1`), for every librespot version and with no known workaround ([librespot#1649](https://github.com/librespot-org/librespot/issues/1649)), and it took most of the free flash. The build scripts and patches are in that tag.
 
+## Contents
+
+- [Architecture](#architecture)
+- [What it installs](#what-it-installs)
+- [Management page](#management-page): [LED](#led), [Button](#button)
+- [Layout](#layout)
+- [Build](#build)
+- [Install](#install)
+- [Serial console](#serial-console)
+- [Traps worth knowing](#traps-worth-knowing)
+- [Networks](#networks)
+- [Roadmap](#roadmap)
+- [Licence](#licence)
+- [Third-party software](#third-party-software)
+
+Other documents: [the hardware and how this was built](docs/development.md), [the Spotify relay](docs/soloist-relay.md), [running it on its own VLAN](docs/networking.md).
+
 ## Architecture
 
 <p align="center"><img src="docs/images/architecture.png" alt="Architecture: AirPlay straight to the Gramofon, Spotify through the relay container and Snapcast, both into ALSA, the AK4430 DAC and the amplifier" width="680"></p>
 
 Green lines carry Spotify audio, blue lines AirPlay audio, purple the analogue output, and grey lines control and management (source: [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio), editable in draw.io). AirPlay goes straight from the phone to the Gramofon. Spotify goes through the relay, because Spotify's receiver does not run on MIPS (see [docs/soloist-relay.md](docs/soloist-relay.md)). The phone finds both receivers over mDNS; when the Gramofon or the relay sits on a different VLAN from the phones, the router repeats mDNS and passes the ports shown (see [docs/networking.md](docs/networking.md)). How the design got here is in [docs/development.md](docs/development.md).
-
-## Hardware
-
-| Part | Detail |
-| --- | --- |
-| SoC | Atheros AR9341 (MIPS 74Kc, 533 MHz, big-endian, **no FPU**), 2.4 GHz 2x2 Wi-Fi |
-| RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit, [datasheet](https://www.mxic.com.tw/Lists/Datasheet/Attachments/9173/MX25L12835F,%203V,%20128Mb,%20v1.7.pdf); some listings say 8 MB) |
-| Audio | AKM AK4430 DAC on the SoC's I2S port, 3.5 mm line out |
-| Ports | 2x 10/100 Ethernet (WAN `eth0`, LAN `eth1`), one button, one RGB LED |
-| Serial | 4-pin row on the solder side (J2), 115200 8N1, 3.3 V; see [Serial console](#serial-console) |
-| Stock firmware | Fon "Coccinellidae" 1.2.26 (OpenWrt ar71xx, Linux 3.3.8, uClibc 0.9.33, BusyBox 1.19.4), root shell on the serial console without a password |
 
 ## What it installs
 
