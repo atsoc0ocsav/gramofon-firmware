@@ -124,7 +124,7 @@ zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that ru
 
 ### Installing
 
-Tested on one unit only: a FON2415 rev A1 (board `21514FON24151A1`) running Fon firmware 1.2.26. Other board revisions, or ISP builds of the firmware, may differ. Everything installs into the writable overlay, so the stock firmware stays in the read-only image underneath, but there is no tested procedure yet for going back to it: the flash backup in step 2 is the way back.
+Tested on one unit only: a FON2415 rev A1 (board `21514FON24151A1`) running Fon firmware 1.2.26. Other board revisions, or ISP builds of the firmware, may differ. Everything installs into the writable overlay; the stock firmware stays in the read-only image underneath.
 
 1. Get a root shell: serial console (see [Serial console](#serial-console)), press Enter.
 2. Back up the whole flash first (`tools/flash/`); keep the `art` partition (Wi-Fi calibration).
@@ -178,6 +178,7 @@ Photos of the header on the board and of the adapter wired to it are in [docs/de
 
 - **Slim read-only image**: rebuild the squashfs without Fon's unused stack (Python 2.7, GStreamer, GLib, libxml2, mopidy, the old web UI, hotspot), keeping the stock kernel, to free several MB for the writable overlay (about 2.2 MB free now). Needs a reflash of the firmware partition; keep a full flash backup and serial access ready.
 - **Cast from the YouTube and YouTube Music apps**: run a YouTube cast receiver on the relay next to Soloist (for example [yt-cast-receiver](https://github.com/patrickkfkan/yt-cast-receiver), the Node.js library behind Volumio's [YouTube Cast Receiver](https://github.com/patrickkfkan/volumio-ytcr) plugin), play the audio of the cast video into the same PipeWire sink, and let Snapcast carry it to the Gramofon. The phone finds the receiver over DIAL (SSDP, UDP 1900 to 239.255.255.250), so across VLANs the router has to repeat SSDP as well as mDNS. It is an unofficial protocol that YouTube changes from time to time, so expect breakage between updates.
+- **Build on Linux**: the build scripts are written for macOS with Homebrew. zig targets the board the same way from Linux, so the work is the host packages and paths (llvm-strip, autotools, Boost); not tried yet.
 - **Current kernel**: a full OpenWrt port needs a device tree and a port of the `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
 
 ## Documentation
