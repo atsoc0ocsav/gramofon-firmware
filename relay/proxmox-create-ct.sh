@@ -5,17 +5,23 @@
 # running container that already has an address in the target subnet, so it
 # does not need to know how the host's bridges are laid out.
 #
-# Override any of these from the environment, e.g. CT_IP=192.168.20.26 ./proxmox-create-ct.sh
+# Settings come from the environment:
+#   CT_IP=192.168.20.25 CT_GW=192.168.20.1 SSH_KEY_FILE=~/.ssh/id_ed25519.pub ./proxmox-create-ct.sh
+# CT_IP, CT_GW and SSH_KEY_FILE (or SSH_KEY, the key text) are required; the rest have defaults.
 set -euo pipefail
 
 CT_NAME=${CT_NAME:-soloist}
-CT_IP=${CT_IP:-192.168.20.25}
+CT_IP=${CT_IP:?set CT_IP to the address for the container}
 CT_PREFIX=${CT_PREFIX:-24}
-CT_GW=${CT_GW:-192.168.20.1}
-SUBNET_RE=${SUBNET_RE:-' 192\.168\.20\.'}
+CT_GW=${CT_GW:?set CT_GW to the gateway of that subnet}
+# a running container with an address in the first three octets of CT_IP lends its network settings
+if [ -z "${SUBNET_RE:-}" ]; then PFX=$(echo "$CT_IP" | cut -d. -f1-3); SUBNET_RE=" ${PFX//./\\.}\\."; fi
 STORAGE=${STORAGE:-local-lvm}
 TMPL_STORAGE=${TMPL_STORAGE:-local}
-SSH_KEY=${SSH_KEY:-'ssh-ed25519 AAAA...your-public-key...'}
+if [ -z "${SSH_KEY:-}" ]; then
+  [ -r "${SSH_KEY_FILE:-}" ] || { echo "set SSH_KEY_FILE to a public key file (or SSH_KEY to its text)" >&2; exit 1; }
+  SSH_KEY=$(cat "$SSH_KEY_FILE")
+fi
 
 say() { printf '== %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
@@ -65,7 +71,7 @@ trap 'rm -f "$KEYFILE"' EXIT
 printf '%s\n' "$SSH_KEY" >"$KEYFILE"
 pct create "$ID" "$TMPL_STORAGE:vztmpl/$TMPL" \
   --hostname "$CT_NAME" \
-  --description "Spotify Soloist, relayed over AirPlay to gramofon.lan" \
+  --description "Spotify Soloist, relayed to a Gramofon" \
   --unprivileged 1 --features nesting=1 \
   --cores 1 --memory 512 --swap 256 \
   --rootfs "$STORAGE:4" \

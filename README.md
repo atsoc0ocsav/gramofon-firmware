@@ -152,7 +152,7 @@ command and prints the reply.
   client's channel (one radio).
 - shairport-sync exits on some stream errors, so its init script respawns it.
 - **Every DHCP renewal deleted the kernel's default route** while netifd kept listing it, so the
-  Gramofon lost everything beyond its own subnet at each renewal (every 30 min on the home
+  Gramofon lost everything beyond its own subnet at each renewal (every 30 min on the author's
   IoT network); a Snapcast stream then stalled and the client fell into an ALSA reopen loop
   (crackle, blue LED). `/lib/netifd/dhcp.script` now drops renewals that change nothing;
   `gramofond` still re-adds a missing route within 2 s as a safety net.
@@ -176,6 +176,21 @@ For the Spotify relay's flows (container, Gramofon, phones), see
   firmware partition; keep a full flash backup and serial access ready.
 - **Current kernel**: a full OpenWrt port needs a device tree and a port of the
   `ath79-i2s`/`ath79-pcm`/`ak4430` ASoC drivers from the GPL source of the stock kernel.
+
+## Licence
+
+This work is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+(full text in [LICENSE](LICENSE), summary and exceptions in [NOTICE](NOTICE)). It is
+source-available, not OSI open source.
+
+- **Allowed:** use, copy, modify and share it for non-commercial purposes.
+- **Required:** credit the author, and release adaptations under the same licence.
+- **Not allowed without written permission:** commercial use, including selling devices,
+  firmware or services built on it.
+
+Two files derived from third-party code keep their original licence:
+`device/lib/netifd/dhcp.script` (OpenWrt, GPL-2.0-only) and
+`patches/snapcast-0.31.0-gramofon.patch` (Snapcast, GPL-3.0-or-later).
 
 ## Third-party software
 

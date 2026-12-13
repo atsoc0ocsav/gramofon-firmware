@@ -3,8 +3,8 @@
 #
 #   tools/stream-metrics.sh [seconds]          (default 60; run it while music is playing)
 #
-# Environment: GRAMOFON (ssh target, default "gramofon"), RELAY (ssh target of the snapserver
-# host, default root@relay.lan), RELAY_SSH_OPTS (extra ssh options for it).
+# Environment: RELAY (ssh target of the snapserver host, required), GRAMOFON (ssh target of the
+# Gramofon, default "gramofon"), RELAY_SSH_OPTS (extra ssh options for the relay).
 #
 # For the sample window snapclient is run by hand with its per-second sync statistics on
 # (Stats:debug), then the service is started again. Playback continues, with a gap of about
@@ -12,10 +12,10 @@
 set -euo pipefail
 SECS=${1:-60}
 G=${GRAMOFON:-gramofon}
-R=${RELAY:-root@relay.lan}
+R=${RELAY:?set RELAY to the ssh target of the snapserver host, e.g. root@relay.example}
 read -r -a ROPTS <<<"${RELAY_SSH_OPTS:-}"
 GIP=$(ssh "$G" 'ip -4 -o addr show wcli 2>/dev/null | awk "{print \$4}" | cut -d/ -f1')
-[ -n "$GIP" ] || GIP=192.168.13.112
+[ -n "$GIP" ] || { echo "cannot read the Gramofon's Wi-Fi address over ssh ($G)" >&2; exit 1; }
 
 echo "== sampling ${SECS} s (Gramofon $GIP)"
 # relay side: TCP state of the client connection, once a second

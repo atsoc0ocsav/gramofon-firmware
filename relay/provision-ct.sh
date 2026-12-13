@@ -3,15 +3,20 @@
 # sink feeding snapserver (the Gramofon's snapclient plays it), an AirPlay (RAOP) sink kept as a
 # fallback, and Spotify Soloist as a user service of `soloist`.
 #
-# Run from this directory on the Mac:
-#   ./provision-ct.sh root@relay.lan [ssh options...]
+# Run from this directory, with the Gramofon's address (for the fallback AirPlay sink):
+#   GRAMOFON=192.168.30.112 ./provision-ct.sh root@relay.example [ssh options...]
 # Idempotent. Downloads Soloist from Spotify's CDN on the container itself, because the
 # binaries may not be redistributed. The API key is written separately (see README).
 set -euo pipefail
-HOST=${1:?usage: $0 user@host [ssh options]}; shift
+HOST=${1:?usage: GRAMOFON=<address> $0 user@host [ssh options]}; shift
+: "${GRAMOFON:?set GRAMOFON to the address or name of the Gramofon}"
 DIR=$(cd "$(dirname "$0")" && pwd)
+RAOP=$(mktemp)
+trap 'rm -f "$RAOP"' EXIT
+sed "s/@GRAMOFON@/$GRAMOFON/g" "$DIR/files/50-raop-gramofon.conf" > "$RAOP"
 
-scp -q "$@" "$DIR/files/50-raop-gramofon.conf" "$DIR/files/60-snapcast-fifo.conf" "$DIR/files/soloist.service" \
+scp -q "$@" "$RAOP" "$HOST:/tmp/50-raop-gramofon.conf"
+scp -q "$@" "$DIR/files/60-snapcast-fifo.conf" "$DIR/files/soloist.service" \
   "$DIR/files/snapserver.conf" "$HOST:/tmp/"
 # shellcheck disable=SC2029
 ssh "$@" "$HOST" 'bash -s' <<'EOF'
