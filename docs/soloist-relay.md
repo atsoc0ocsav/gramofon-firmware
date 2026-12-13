@@ -47,7 +47,16 @@ The phone sees a Spotify Connect device (named `Beomaster` in the author's setup
     ```
 
     Run the same commands to replace the key later. Soloist only accepts the key as a command-line option (`--api-key`), so it is visible in the container's own process list, and in `systemctl status soloist`; do not paste the output of either anywhere.
-4. In the Spotify app, open the device picker and choose the Soloist device. The first pairing uses local discovery (mDNS plus an HTTP call from the phone to the container), so the phone must be able to reach it, see below.
+4. Point the Gramofon at the container, over SSH on the Gramofon:
+
+    ```sh
+    uci set gramofon.main.snapcast_server=<container address>
+    uci commit gramofon
+    /etc/init.d/snapclient restart
+    ```
+
+    The page's Music tab then shows the stream under "Spotify relay (Snapcast)".
+5. In the Spotify app, open the device picker and choose the Soloist device. The first pairing uses local discovery (mDNS plus an HTTP call from the phone to the container), so the phone must be able to reach it, see below.
 
 ## Stream quality
 

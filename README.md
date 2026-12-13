@@ -11,6 +11,7 @@ Turns a **Fon Gramofon (FON2415)**, a 2014 Wi-Fi music streamer whose Spotify Co
   - [What runs on the Gramofon](#what-runs-on-the-gramofon)
   - [Spotify relay](#spotify-relay)
   - [Management page](#management-page): [LED](#led), [Button](#button)
+  - [Security notes](#security-notes)
   - [Networking](#networking)
 - [The project](#the-project)
   - [Repository layout](#repository-layout)
@@ -81,6 +82,13 @@ Measured from the script's own press timestamp (never the kernel's `SEEN`), so s
 
 Powering on with the button held is the bootloader's own recovery and is untouched.
 
+### Security notes
+
+- The management page is plain HTTP with basic auth on port 80, so the password crosses the network unencrypted. Keep the Gramofon on a network you trust, and allow port 80 and SSH (22) only from your own hosts at the router ([docs/networking.md](docs/networking.md) shows the rule).
+- SSH accepts keys only; password login is compiled out of dropbear.
+- Fon's remote management (`freecwmp2`, TR-069) and remote firmware upgrade (`configurator`) are disabled, so the operator's servers can no longer push configuration or firmware.
+- The Snapcast stream on the relay (TCP 1704) has no authentication: anyone who can reach that port can listen. Allow it only from the Gramofon.
+
 ### Networking
 
 To run the Gramofon on a different VLAN or subnet from the phones (an IoT network, for example), see [docs/networking.md](docs/networking.md): the mDNS repeater, the ports in each direction and an OPNsense walk-through. For the Spotify relay's flows (container, Gramofon, phones), see [docs/soloist-relay.md](docs/soloist-relay.md#network).
@@ -116,10 +124,20 @@ zig 0.17's `mips-linux-musleabi` target gives static soft-float binaries that ru
 
 ### Installing
 
+Tested on one unit only: a FON2415 rev A1 (board `21514FON24151A1`) running Fon firmware 1.2.26. Other board revisions, or ISP builds of the firmware, may differ. Everything installs into the writable overlay, so the stock firmware stays in the read-only image underneath, but there is no tested procedure yet for going back to it: the flash backup in step 2 is the way back.
+
 1. Get a root shell: serial console (see [Serial console](#serial-console)), press Enter.
 2. Back up the whole flash first (`tools/flash/`); keep the `art` partition (Wi-Fi calibration).
 3. Install SSH (`install/install-ssh.sh`), then copy the `device/` tree and run `install/install-gramofon.sh` on the board (`scp -O`: dropbear has no SFTP).
 4. Create `/etc/httpd.conf` with `/cgi-bin/manage:admin:<md5crypt hash>` (`openssl passwd -1`).
+5. Open the management page on the rescue network (`http://192.168.10.1/cgi-bin/manage`), join the home Wi-Fi on the Wi-Fi tab, and change the rescue access point's password on the Network tab (it ships with Fon's per-unit key).
+6. For Spotify, set up the relay ([docs/soloist-relay.md](docs/soloist-relay.md)), then point the Gramofon at it over SSH:
+
+    ```sh
+    uci set gramofon.main.snapcast_server=<relay address>
+    uci commit gramofon
+    /etc/init.d/snapclient restart
+    ```
 
 #### Serial console
 
