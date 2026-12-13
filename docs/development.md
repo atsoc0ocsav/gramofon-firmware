@@ -1,6 +1,6 @@
 # How this was built
 
-The project ran over three days, 11 to 13 December 2026, on a single unit. The author did the hardware work (photos, chip markings, meter readings, wiring the serial adapter, the network and Wi-Fi changes) and worked with an AI coding agent (Kiro CLI) that wrote the build scripts, drove the board over serial and SSH, and ran most of the diagnosis. This page is the order things happened in and why each decision was taken. The short list of traps is in the [README](../README.md#traps-worth-knowing).
+The project ran over three days, 11 to 13 December 2026, on a single unit. The author did the hardware work (photos, chip markings, meter readings, wiring the serial adapter, the network and Wi-Fi changes) and worked with an AI coding agent (Kiro CLI, running Anthropic's Claude Opus 5.5 model) that wrote the build scripts, drove the board over serial and SSH, and ran most of the diagnosis. This page is the order things happened in and why each decision was taken. The short list of traps is in the [README](../README.md#traps-worth-knowing).
 
 ## Starting point
 
