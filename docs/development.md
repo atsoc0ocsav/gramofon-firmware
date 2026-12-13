@@ -15,9 +15,9 @@ Photos of both sides and the chip markings gave the parts list in the README. Tw
 
 That left two routes: keep Fon's kernel and replace the userland (route A), or port OpenWrt properly, including an I2S DMA driver (route B, weeks of work).
 
-![Component side](images/board-component-side.jpg)
+<p align="center"><img src="images/board-component-side.jpg" alt="Component side" width="520"></p>
 
-![Solder side, with the serial header marked](images/board-solder-side.jpg)
+<p align="center"><img src="images/board-solder-side.jpg" alt="Solder side, with the serial header marked" width="360"></p>
 
 ## Getting a console
 
@@ -27,7 +27,7 @@ The first problem was that the board would not boot with the adapter attached: t
 
 The second problem was macOS. A CH341A in UART mode enumerates as `1a86:5523`, and macOS binds no driver to it, so no serial port appears. `tools/serial/console_ch341.py` drives the chip directly over libusb instead, logging the console to a file and sending whatever is appended to another.
 
-![Test setup: CH341A with clip leads on the serial header](images/serial-test-setup.jpg)
+<p align="center"><img src="images/serial-test-setup.jpg" alt="Test setup: CH341A with clip leads on the serial header" width="360"></p>
 
 The console gave a passwordless root shell, and the boot log settled the route. The line that mattered was `asoc: ak4430-hifi <-> ath79-i2s mapping ok`: Fon's Linux 3.3.8 kernel already carries a working ASoC I2S driver and an AK4430 codec driver. That code is GPL, but no public copy of the source was found. Route A was chosen: keep the stock kernel and its sound driver, and replace everything above it.
 
