@@ -8,7 +8,7 @@ Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0
 
 ## Architecture
 
-![Architecture: AirPlay straight to the Gramofon, Spotify through the relay container and Snapcast, both into ALSA, the AK4430 DAC and the amplifier](docs/images/architecture.png)
+<p align="center"><img src="docs/images/architecture.png" alt="Architecture: AirPlay straight to the Gramofon, Spotify through the relay container and Snapcast, both into ALSA, the AK4430 DAC and the amplifier" width="680"></p>
 
 Green lines carry Spotify audio, blue lines AirPlay audio, purple the analogue output, and grey lines control and management (source: [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio), editable in draw.io). AirPlay goes straight from the phone to the Gramofon. Spotify goes through the relay, because Spotify's receiver does not run on MIPS (see [docs/soloist-relay.md](docs/soloist-relay.md)). The phone finds both receivers over mDNS; when the Gramofon or the relay sits on a different VLAN from the phones, the router repeats mDNS and passes the ports shown (see [docs/networking.md](docs/networking.md)). How the design got here is in [docs/development.md](docs/development.md).
 
@@ -115,17 +115,13 @@ The UART is the 4-pin row of through-holes on the solder side, silkscreen J2, ne
 
 115200 8N1, 3.3 V logic. Use a 3.3 V adapter or a CH341A set to 3.3 V; 5 V on the data lines can damage the SoC.
 
-![Serial header pinout](docs/images/serial-header-pinout.jpg)
-
-![Solder side, serial header marked](docs/images/board-solder-side.jpg)
-
-![Test setup: CH341A with clip leads on the header](docs/images/serial-test-setup.jpg)
+<p align="center"><img src="docs/images/serial-header-pinout.jpg" alt="Serial header pinout" width="420"></p>
 
 The board only boots if the adapter's RXD wire is attached to the TX pin **after** power-on: that pin is a boot strap, and the adapter's pull-up (even through 4.7 kOhm) stops the boot. For the same reason, do not reboot with that wire attached.
 
 A CH341A in UART mode enumerates as USB `1a86:5523`, which macOS binds no driver to. `tools/serial/console_ch341.py` drives it directly through libusb (`uv run --with pyusb tools/serial/console_ch341.py 115200`), logs to `.serial/console.log` and sends whatever is appended to `.serial/tx.txt`; `tools/serial/run.py '<cmd>'` sends one command and prints the reply.
 
-More board photos: [component side](docs/images/board-component-side.jpg), [component side, upper half](docs/images/board-component-side-top.jpg).
+Photos of the header on the board and of the adapter wired to it are in [docs/development.md](docs/development.md#getting-a-console); more board photos: [component side](docs/images/board-component-side.jpg), [component side, upper half](docs/images/board-component-side-top.jpg).
 
 ## Traps worth knowing
 
