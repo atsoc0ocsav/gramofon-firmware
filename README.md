@@ -17,7 +17,7 @@ Green lines carry Spotify audio, blue lines AirPlay audio, purple the analogue o
 | Part | Detail |
 | --- | --- |
 | SoC | Atheros AR9341 (MIPS 74Kc, 533 MHz, big-endian, **no FPU**), 2.4 GHz 2x2 Wi-Fi |
-| RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit; some listings say 8 MB) |
+| RAM / flash | 64 MB DDR2 / 16 MB SPI NOR (Macronix MX25L12835F on the author's unit, [datasheet](https://www.mxic.com.tw/Lists/Datasheet/Attachments/9173/MX25L12835F,%203V,%20128Mb,%20v1.7.pdf); some listings say 8 MB) |
 | Audio | AKM AK4430 DAC on the SoC's I2S port, 3.5 mm line out |
 | Ports | 2x 10/100 Ethernet (WAN `eth0`, LAN `eth1`), one button, one RGB LED |
 | Serial | 4-pin row on the solder side (J2), 115200 8N1, 3.3 V; see [Serial console](#serial-console) |
