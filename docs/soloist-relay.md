@@ -4,7 +4,7 @@ librespot on the Gramofon logs in but cannot play for accounts that Spotify refu
 
 The relay runs Soloist on a small x86_64 container and sends its audio to the Gramofon with [Snapcast](https://github.com/badaix/snapcast) (FLAC over TCP):
 
-![Soloist relay: the Spotify app pairs with Soloist, Soloist plays into a PipeWire fifo sink, snapserver streams FLAC over TCP 1704 to snapclient on the Gramofon](images/soloist-relay.png)
+<p align="center"><img src="images/soloist-relay.png" alt="Soloist relay: the Spotify app pairs with Soloist, Soloist plays into a PipeWire fifo sink, snapserver streams FLAC over TCP 1704 to snapclient on the Gramofon" width="460"></p>
 
 Green lines carry the Spotify audio, grey dashed ones the unused AirPlay fallback. Once paired, the app sends play, pause and volume commands through Spotify's servers, which pass them to Soloist. Source: [diagrams/soloist-relay.drawio](diagrams/soloist-relay.drawio).
 
