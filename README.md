@@ -8,75 +8,9 @@ Up to tag `v0.2.0` the Gramofon also ran Spotify Connect itself (librespot 0.8.0
 
 ## Architecture
 
-```mermaid
-flowchart TB
-  accTitle: Gramofon architecture
-  accDescr: AirPlay goes from the phone straight to the Gramofon. Spotify goes from the app to Soloist on a relay container, then over Snapcast to the Gramofon. Both play through ALSA into the AK4430 DAC and the amplifier.
+![Architecture: AirPlay straight to the Gramofon, Spotify through the relay container and Snapcast, both into ALSA, the AK4430 DAC and the amplifier](docs/images/architecture.png)
 
-  subgraph clients["📱 Phones and computers"]
-    direction LR
-    app(["Spotify app"])
-    ios(["iPhone or Mac"])
-    laptop(["Laptop"])
-  end
-
-  subgraph relay["🖥️ Relay container · x86_64, Debian 13"]
-    direction LR
-    soloist["<b>Spotify Soloist</b><br/>Spotify Connect receiver"]
-    fifo["<b>PipeWire</b><br/>fifo sink"]
-    snapserver["<b>snapserver 0.31</b><br/>FLAC, 3 s buffer"]
-  end
-
-  cloud[("Spotify")]
-
-  subgraph gramofon["📻 Gramofon FON2415 · stock Linux 3.3.8 kernel"]
-    direction LR
-    snapclient["<b>snapclient 0.31</b>"]
-    shairport["<b>shairport-sync 5.8</b><br/>AirPlay 1 receiver"]
-    alsa["<b>ALSA</b> hw:0,0<br/>stock ath79-i2s driver"]
-    mgmt["<b>Management</b><br/>web page (uhttpd + Lua)<br/>dropbear SSH, keys only<br/>gramofond: LED, button,<br/>NTP, mDNS, rescue AP"]
-  end
-
-  subgraph analog["🔊 Analogue"]
-    direction LR
-    dac["<b>AK4430 DAC</b><br/>3.5 mm line out"]
-    amp(["Amplifier"])
-  end
-
-  app -- "Spotify Connect" --> soloist
-  soloist <-. "HTTPS" .-> cloud
-  soloist ==> fifo ==> snapserver
-  snapserver == "Snapcast<br/>TCP 1704" ==> snapclient
-  snapclient ==> alsa
-  ios == "AirPlay<br/>TCP 5000, UDP 6001-6010" ==> shairport
-  shairport ==> alsa
-  shairport -. "pauses it during<br/>an AirPlay session" .-> snapclient
-  alsa ==> dac ==> amp
-  laptop -- "HTTP 80, SSH 22" --> mgmt
-
-  classDef client fill:#e7f0fb,stroke:#2f6fb3,stroke-width:1.5px,color:#0b2545
-  classDef relaynode fill:#e3f6ea,stroke:#1f8f4e,stroke-width:1.5px,color:#0f3d24
-  classDef device fill:#fff1de,stroke:#d9822b,stroke-width:1.5px,color:#4a2a05
-  classDef mgmtnode fill:#f5f5f5,stroke:#9a9a9a,stroke-width:1px,color:#333333
-  classDef hw fill:#efe6fb,stroke:#7b3fb3,stroke-width:1.5px,color:#2e1450
-  classDef spotify fill:#1db954,stroke:#14833b,stroke-width:1.5px,color:#ffffff
-  class ios,app,laptop client
-  class soloist,fifo,snapserver relaynode
-  class shairport,snapclient,alsa device
-  class mgmt mgmtnode
-  class dac,amp hw
-  class cloud spotify
-  style clients fill:#f7faff,stroke:#2f6fb3,color:#0b2545
-  style relay fill:#f4fbf6,stroke:#1f8f4e,color:#0f3d24
-  style gramofon fill:#fffaf2,stroke:#d9822b,color:#4a2a05
-  style analog fill:#faf6ff,stroke:#7b3fb3,color:#2e1450
-  linkStyle 0,2,3,4,5 stroke:#1db954,stroke-width:3px
-  linkStyle 6,7 stroke:#2f6fb3,stroke-width:3px
-  linkStyle 9,10 stroke:#7b3fb3,stroke-width:3px
-  linkStyle 1,8,11 stroke:#9a9a9a,stroke-width:1.5px
-```
-
-Green lines carry Spotify audio, blue lines AirPlay audio, purple the analogue output, and grey lines control and management. AirPlay goes straight from the phone to the Gramofon. Spotify goes through the relay, because Spotify's receiver does not run on MIPS (see [docs/soloist-relay.md](docs/soloist-relay.md)). The phone finds both receivers over mDNS; when the Gramofon or the relay sits on a different VLAN from the phones, the router repeats mDNS and passes the ports shown (see [docs/networking.md](docs/networking.md)). How the design got here is in [docs/development.md](docs/development.md).
+Green lines carry Spotify audio, blue lines AirPlay audio, purple the analogue output, and grey lines control and management (source: [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio), editable in draw.io). AirPlay goes straight from the phone to the Gramofon. Spotify goes through the relay, because Spotify's receiver does not run on MIPS (see [docs/soloist-relay.md](docs/soloist-relay.md)). The phone finds both receivers over mDNS; when the Gramofon or the relay sits on a different VLAN from the phones, the router repeats mDNS and passes the ports shown (see [docs/networking.md](docs/networking.md)). How the design got here is in [docs/development.md](docs/development.md).
 
 ## Hardware
 
@@ -144,7 +78,7 @@ tools/      serial console (CH341 over libusb), flash dump helpers, test-tone ge
 relay/      Spotify Soloist + snapserver container (Proxmox LXC) and its provisioning
 patches/    source patches applied by the build scripts (Snapcast)
 player/     small C helpers for the board (mkhash: salted MD5-crypt for the page password)
-docs/       networking, the Spotify relay, how this was built, board photos
+docs/       networking, the Spotify relay, how this was built, board photos, diagrams (draw.io sources in docs/diagrams/)
 ```
 
 ## Build

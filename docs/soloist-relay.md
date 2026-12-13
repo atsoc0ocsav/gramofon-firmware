@@ -4,65 +4,9 @@ librespot on the Gramofon logs in but cannot play for accounts that Spotify refu
 
 The relay runs Soloist on a small x86_64 container and sends its audio to the Gramofon with [Snapcast](https://github.com/badaix/snapcast) (FLAC over TCP):
 
-```mermaid
-flowchart TB
-  accTitle: Soloist relay
-  accDescr: The Spotify app controls Soloist on the relay container. Soloist fetches the audio from Spotify and plays it into a PipeWire fifo sink. snapserver reads the fifo, encodes FLAC and streams it over TCP 1704 to snapclient on the Gramofon, which plays it through the DAC to the amplifier. A PipeWire AirPlay sink to shairport-sync is kept as a fallback.
+![Soloist relay: the Spotify app pairs with Soloist, Soloist plays into a PipeWire fifo sink, snapserver streams FLAC over TCP 1704 to snapclient on the Gramofon](images/soloist-relay.png)
 
-  app(["📱 Spotify app"])
-  cloud[("Spotify")]
-
-  subgraph relay["🖥️ Relay container · x86_64, Debian 13"]
-    direction TB
-    soloist["<b>Spotify Soloist</b><br/>user service <code>soloist</code>"]
-    fifo["<b>PipeWire sink</b><br/><code>snapcast_fifo</code><br/>44.1 kHz S16 stereo"]
-    raop["<b>PipeWire sink</b><br/><code>raop_sink.gramofon</code><br/>fallback, unused"]
-    snapserver["<b>snapserver 0.31</b><br/>reads <code>/var/lib/snapfifo/spotify</code><br/>FLAC, 3 s buffer"]
-    soloist ==> fifo ==> snapserver
-    soloist -.-> raop
-  end
-
-  subgraph gramofon["📻 Gramofon"]
-    direction TB
-    snapclient["<b>snapclient 0.31</b>"]
-    shairport["<b>shairport-sync</b>"]
-    alsa["<b>ALSA</b> hw:0,0"]
-    snapclient ==> alsa
-    shairport -.-> alsa
-  end
-
-  dac["<b>AK4430 DAC</b><br/>3.5 mm line out"]
-  amp(["🔊 Amplifier"])
-
-  app -- "discovery: mDNS<br/>pairing: HTTP /zc" --> soloist
-  app <-. "playback control" .-> cloud
-  soloist <-- "audio and control<br/>HTTPS" --> cloud
-  snapserver == "TCP 1704" ==> snapclient
-  raop -. "AirPlay" .-> shairport
-  alsa ==> dac ==> amp
-
-  classDef client fill:#e7f0fb,stroke:#2f6fb3,stroke-width:1.5px,color:#0b2545
-  classDef relaynode fill:#e3f6ea,stroke:#1f8f4e,stroke-width:1.5px,color:#0f3d24
-  classDef device fill:#fff1de,stroke:#d9822b,stroke-width:1.5px,color:#4a2a05
-  classDef idle fill:#f5f5f5,stroke:#9a9a9a,stroke-width:1px,stroke-dasharray:4 3,color:#555555
-  classDef hw fill:#efe6fb,stroke:#7b3fb3,stroke-width:1.5px,color:#2e1450
-  classDef spotify fill:#1db954,stroke:#14833b,stroke-width:1.5px,color:#ffffff
-  class app client
-  class soloist,fifo,snapserver relaynode
-  class snapclient,alsa device
-  class raop,shairport idle
-  class dac,amp hw
-  class cloud spotify
-  style relay fill:#f4fbf6,stroke:#1f8f4e,color:#0f3d24
-  style gramofon fill:#fffaf2,stroke:#d9822b,color:#4a2a05
-  linkStyle 0,1,3,8 stroke:#1db954,stroke-width:3px
-  linkStyle 2,4,9 stroke:#9a9a9a,stroke-width:1.5px
-  linkStyle 5,7 stroke:#1db954,stroke-width:1.5px
-  linkStyle 6 stroke:#9a9a9a,stroke-width:1.5px
-  linkStyle 10,11 stroke:#7b3fb3,stroke-width:3px
-```
-
-Green lines carry the Spotify audio, grey dashed ones the unused AirPlay fallback.
+Green lines carry the Spotify audio, grey dashed ones the unused AirPlay fallback. Once paired, the app sends play, pause and volume commands through Spotify's servers, which pass them to Soloist. Source: [diagrams/soloist-relay.drawio](diagrams/soloist-relay.drawio).
 
 The first version relayed over AirPlay (PipeWire's RAOP sink to shairport-sync). It played, but choppily, and while it played Shellys on the same Wi-Fi dropped out of Home Assistant; see [Why not AirPlay](#why-not-airplay). The RAOP sink is still configured on the container as a fallback (`raop_sink.gramofon`). The Gramofon's own AirPlay receiver stays for iPhones and Macs; it takes the DAC from snapclient for the length of a session.
 
